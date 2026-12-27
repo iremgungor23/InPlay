@@ -1,0 +1,102 @@
+@model ActivityAttendancePage
+@{
+    ViewData["Title"] = "Take attendance";
+    var a = Model.Activity;
+    var key = Ui.SportKey(Model.SportName);
+}
+@* 07e · Take attendance (organizer only) *@
+<div class="breadcrumb-lite"><a asp-action="Index" asp-route-tab="completed">My Activities</a> <i class="bi bi-chevron-right mx-1 small"></i> <b>Take attendance</b></div>
+<div class="mb-4">
+    <h1 class="page-title">Take attendance</h1>
+    <div class="page-sub">Mark who came to your activity. Participants marked as <b>not attended</b> can't make reservations, create or join activities for @Model.RestrictionDays days.</div>
+</div>
+
+<div class="row g-4">
+    <div class="col-xl-8">
+        <form method="post" asp-action="Attendance" asp-route-id="@a.ActivityId" class="card-x" id="attendanceForm">
+            <div class="d-flex flex-wrap align-items-center gap-3 p-4 border-bottom">
+                <span class="fac-icon sp-@key" style="width:52px;height:52px;font-size:20px"><i class="bi bi-lightning-charge"></i></span>
+                <div class="flex-grow-1">
+                    <div class="d-flex gap-2 mb-1"><span class="chip sp-@key">@Model.SportName</span><span class="tag tag-grey">@(a.Status == ActivityStatus.Completed ? "Completed" : "In progress")</span></div>
+                    <h3 class="act-title fs-6">@a.Title</h3>
+                    <div class="d-flex gap-3 flex-wrap"><span class="meta"><i class="bi bi-calendar3"></i>@Ui.When(a.ActivityDate, a.StartTime)</span><span class="meta"><i class="bi bi-geo-alt"></i>@a.Location</span></div>
+                </div>
+                @if (Model.CanEdit && Model.Participants.Count > 0)
+                {
+                    <button type="button" class="btn-link-x" id="allPresent"><i class="bi bi-check2-all"></i> Mark everyone attended</button>
+                }
+            </div>
+
+            @if (!Model.CanEdit)
+            {
+                <div class="alert-x warn m-4"><i class="bi bi-lock"></i>Attendance can be taken from the start of the activity until @AttendanceService.OrganizerAttendanceDays days after it.</div>
+            }
+            @if (Model.Participants.Count == 0)
+            {
+                <div class="p-4 text-center text-muted-2">No other participants joined this activity.</div>
+            }
+            @foreach (var (req, name) in Model.Participants)
+            {
+                var present = req.Attended != false; // default: attended
+                <div class="d-flex flex-wrap align-items-center gap-3 px-4 py-3 border-bottom">
+                    <span class="avatar @Ui.AvatarClass(req.UserId)">@Ui.Initials(name)</span>
+                    <div class="flex-grow-1">
+                        <div class="fw-semibold">@name</div>
+                        <div class="small-2 text-muted-2">@(req.Attended == null ? "Not marked yet" : req.Attended == true ? "Marked as attended" : "Marked as not attended")</div>
+                    </div>
+                    <div class="seg">
+                        <input type="radio" id="a-@req.UserId-y" name="attended[@req.UserId]" value="true" checked="@present" disabled="@(!Model.CanEdit)" /><label for="a-@req.UserId-y"><i class="bi bi-check-lg"></i> Attended</label>
+                        <input type="radio" id="a-@req.UserId-n" name="attended[@req.UserId]" value="false" checked="@(!present)" disabled="@(!Model.CanEdit)" data-absent /><label for="a-@req.UserId-n"><i class="bi bi-x-lg"></i> Not attended</label>
+                    </div>
+                </div>
+            }
+
+            @if (Model.CanEdit && Model.Participants.Count > 0)
+            {
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-4">
+                    <span class="small-2 text-muted-2" id="absentSummary"></span>
+                    <div class="d-flex gap-2">
+                        <a class="btn-x btn-outline-x" asp-action="Index" asp-route-tab="completed">Cancel</a>
+                        <button class="btn-x btn-dark-x" type="submit" id="saveAttendance"><i class="bi bi-check-lg"></i> Save attendance</button>
+                    </div>
+                </div>
+            }
+        </form>
+    </div>
+    <div class="col-xl-4">
+        <div class="card-x card-pad">
+            <h2 class="section-title mb-3">How it works</h2>
+            <div class="d-flex gap-2 mb-2 small"><i class="bi bi-person-check text-success"></i><span>Only you, as the organizer, can take attendance for this activity.</span></div>
+            <div class="d-flex gap-2 mb-2 small"><i class="bi bi-person-x text-danger"></i><span>Students marked as not attended lose the XP for this activity and are restricted for @Model.RestrictionDays days. They get a notification.</span></div>
+            <div class="d-flex gap-2 small"><i class="bi bi-arrow-counterclockwise text-muted"></i><span>Made a mistake? You can change the marks for @AttendanceService.OrganizerAttendanceDays days after the activity.</span></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const form = document.getElementById("attendanceForm");
+    const summary = document.getElementById("absentSummary");
+    const save = document.getElementById("saveAttendance");
+    if (!form || !save) return;
+    const update = () => {
+        const absent = form.querySelectorAll("input[data-absent]:checked").length;
+        summary.textContent = absent === 0 ? "Everyone is marked as attended." : `${absent} participant(s) will be restricted for @Model.RestrictionDays days.`;
+        if (absent > 0) {
+            save.dataset.confirm = "Save attendance?";
+            save.dataset.confirmText = `${absent} participant(s) marked as not attended can't make reservations, create or join activities for @Model.RestrictionDays days.`;
+            save.dataset.confirmBtn = "Save";
+        } else {
+            delete save.dataset.confirm;
+        }
+    };
+    form.addEventListener("change", update);
+    document.getElementById("allPresent")?.addEventListener("click", () => {
+        form.querySelectorAll('input[value="true"]').forEach(r => r.checked = true);
+        update();
+    });
+    update();
+})();
+</script>
+}

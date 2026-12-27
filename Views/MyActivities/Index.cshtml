@@ -1,0 +1,316 @@
+@model MyActivitiesPage
+@{
+    ViewData["Title"] = "My Activities";
+    string TabCss(string t) => Model.Tab == t ? "active" : "";
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+}
+@* 07 · Organizing  /  07b · Joined  /  07c · Waiting  /  07d · Completed  /  11 · Rate modal *@
+<div class="page-head">
+    <div>
+        <h1 class="page-title">My Activities</h1>
+        <div class="page-sub">Manage activities you organize and the ones you've joined.</div>
+    </div>
+    <nav class="seg">
+        <a class="@TabCss("organizing")" asp-route-tab="organizing">Organizing (@Model.OrganizingCount)</a>
+        <a class="@TabCss("joined")" asp-route-tab="joined">Joined (@Model.JoinedCount)</a>
+        <a class="@TabCss("waiting")" asp-route-tab="waiting">Waiting (@Model.WaitingCount)</a>
+        <a class="@TabCss("completed")" asp-route-tab="completed">Completed</a>
+    </nav>
+</div>
+
+@if (Model.Tab == "organizing")
+{
+    if (Model.Organizing.Count == 0 && Model.Reservations.Count == 0)
+    {
+        <div class="card-x card-pad text-center py-5">
+            <h5 class="fw-bold">You're not organizing anything yet</h5>
+            <p class="text-muted-2">Create an activity and other students can send you join requests.</p>
+            <a class="btn-x btn-dark-x" asp-controller="Activities" asp-action="Create"><i class="bi bi-plus-lg"></i> Create Activity</a>
+        </div>
+    }
+    else if (Model.Selected == null)
+    {
+        <div class="d-flex flex-column gap-3">
+            @{
+                // activities I organize + facility bookings without an activity, in date order
+                var rows = Model.Organizing.Select(o => (When: o.Activity.StartsAt, Item: (object)o))
+                .Concat(Model.Reservations.Select(x => (When: x.r.StartsAt, Item: (object)x)))
+                .OrderBy(x => x.When).ToList();
+            }
+            @foreach (var row in rows)
+            {
+                if (row.Item is ValueTuple<FacilityReservation, string> res)
+                {
+                    var (r, name) = res;
+                    <div class="card-x card-pad d-flex flex-wrap align-items-center gap-3">
+                        <span class="fac-icon tag-lime" style="width:56px;height:56px;font-size:22px"><i class="bi bi-calendar-check"></i></span>
+                        <div class="flex-grow-1">
+                            <div class="d-flex gap-2 mb-1"><span class="tag tag-blue">Reservation</span><span class="tag tag-green">Confirmed</span></div>
+                            <h3 class="act-title fs-6">@name</h3>
+                            <div class="d-flex gap-3 flex-wrap"><span class="meta"><i class="bi bi-calendar3"></i>@Ui.Date(r.ReservationDate)</span><span class="meta"><i class="bi bi-clock"></i>@Ui.Time(r.StartTime) – @Ui.Time(r.EndTime)</span></div>
+                        </div>
+                        <form method="post" asp-controller="Facilities" asp-action="Cancel" asp-route-id="@r.ReservationId">
+                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                            <button class="btn-x btn-danger-soft" data-confirm="Cancel this reservation?" data-confirm-text="@name · @Ui.LongDate(r.ReservationDate) · @Ui.Time(r.StartTime)" data-confirm-btn="Cancel reservation">Cancel reservation</button>
+                        </form>
+                    </div>
+                    continue;
+                }
+                var o = (ActivityCardVm)row.Item;
+                var oa = o.Activity;
+                var okey = Ui.SportKey(o.SportName);
+                var opct = oa.Capacity == 0 ? 0 : Math.Min(100, o.Accepted * 100 / oa.Capacity);
+                var pending = Model.PendingCounts.TryGetValue(oa.ActivityId, out var pc) ? pc : 0;
+                <a class="card-x card-pad d-flex flex-wrap align-items-center gap-3 org-item" asp-route-tab="organizing" asp-route-activityId="@oa.ActivityId">
+                    <span class="fac-icon sp-@okey" style="width:56px;height:56px;font-size:22px"><i class="bi bi-lightning-charge"></i></span>
+                    <div class="flex-grow-1">
+                        <div class="d-flex gap-2 mb-1">
+                            <span class="chip sp-@okey">@o.SportName</span>
+                            <span class="tag @(o.IsFull ? "tag-red" : "tag-green")">@(o.IsFull ? "Full" : "Open")</span>
+                            @if (pending > 0) { <span class="tag tag-orange">@pending pending @(pending == 1 ? "request" : "requests")</span> }
+                        </div>
+                        <h3 class="act-title fs-6">@oa.Title</h3>
+                        <div class="d-flex gap-3 flex-wrap">
+                            <span class="meta"><i class="bi bi-calendar3"></i>@Ui.When(oa.ActivityDate, oa.StartTime)</span>
+                            <span class="meta"><i class="bi bi-geo-alt"></i>@oa.Location</span>
+                        </div>
+                    </div>
+                    <div style="min-width:180px">
+                        <div class="cap-row"><span>@o.Accepted/@oa.Capacity players</span><span class="text-muted-2 fw-normal">@o.SpotsLeft spots</span></div>
+                        <div class="bar"><span class="bar-@okey" style="width:@opct%"></span></div>
+                    </div>
+                    <i class="bi bi-chevron-right text-muted-2"></i>
+                </a>
+            }
+        </div>
+    }
+    else
+    {
+        var s = Model.Selected;
+        var a = s.Activity;
+        var key = Ui.SportKey(s.SportName);
+        var pct = a.Capacity == 0 ? 0 : Math.Min(100, s.Accepted * 100 / a.Capacity);
+
+        <a class="a-link-purple d-inline-flex align-items-center gap-2 mb-3 fw-semibold" style="color:var(--text)" asp-route-tab="organizing"><i class="bi bi-arrow-left"></i> Back to my activities</a>
+
+        <div class="card-x card-pad d-flex flex-wrap align-items-center gap-3 mb-4">
+            <span class="fac-icon sp-@key" style="width:64px;height:64px;font-size:26px"><i class="bi bi-lightning-charge"></i></span>
+            <div class="flex-grow-1">
+                <div class="d-flex gap-2 mb-1"><span class="chip sp-@key">@s.SportName</span><span class="tag tag-green">@(s.IsFull ? "Full" : "Open")</span></div>
+                <a asp-controller="Activities" asp-action="Details" asp-route-id="@a.ActivityId"><h3 class="act-title fs-5">@a.Title</h3></a>
+                <div class="d-flex gap-3 flex-wrap"><span class="meta"><i class="bi bi-calendar3"></i>@Ui.When(a.ActivityDate, a.StartTime)</span><span class="meta"><i class="bi bi-geo-alt"></i>@a.Location</span></div>
+            </div>
+            <div style="min-width:180px">
+                <div class="cap-row"><span>@s.Accepted/@a.Capacity players</span><span class="text-muted-2 fw-normal">@s.SpotsLeft spots</span></div>
+                <div class="bar"><span class="bar-@key" style="width:@pct%"></span></div>
+            </div>
+            <div class="d-flex gap-2">
+                @if (AttendanceService.CanTakeAttendance(a))
+                {
+                    <a class="btn-x btn-dark-x" asp-action="Attendance" asp-route-id="@a.ActivityId"><i class="bi bi-clipboard-check"></i> Take attendance</a>
+                }
+                <a class="btn-x btn-outline-x" asp-controller="Activities" asp-action="Edit" asp-route-id="@a.ActivityId"><i class="bi bi-pencil"></i> Edit</a>
+                <form method="post" asp-controller="Activities" asp-action="Cancel" asp-route-id="@a.ActivityId">
+                    <button class="btn-x btn-outline-x text-danger" data-confirm="Cancel @a.Title?" data-confirm-text="All participants and people on the waiting list will be notified. This can't be undone." data-confirm-btn="Cancel activity">Cancel</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-xl-8">
+                <div class="card-x">
+                    <div class="d-flex justify-content-between align-items-center p-3 px-4">
+                        <h2 class="section-title"><i class="bi bi-inbox me-2"></i>Participation requests <span class="tag tag-orange ms-1">@Model.Requests.Count pending</span></h2>
+                        @if (Model.Requests.Count > 0)
+                        {
+                            <form method="post" asp-action="AcceptAll"><input type="hidden" name="activityId" value="@a.ActivityId" /><button class="btn-link-x">Accept all</button></form>
+                        }
+                    </div>
+                    <div class="table-wrap">
+                        <table class="table-x">
+                            <thead><tr><th>Student</th><th>Rating</th><th>Experience</th><th>Sent</th><th></th></tr></thead>
+                            <tbody>
+                            @if (Model.Requests.Count == 0)
+                            {
+                                <tr><td colspan="5" class="text-center text-muted-2 py-4">No pending requests.</td></tr>
+                            }
+                            @foreach (var r in Model.Requests)
+                            {
+                                <tr>
+                                    <td><div class="d-flex align-items-center gap-2"><span class="avatar @Ui.AvatarClass(r.Request.UserId)">@Ui.Initials(r.Name)</span><div><div class="fw-semibold">@r.Name</div><div class="small-2 text-muted-2">@r.Sports</div></div></div></td>
+                                    <td><i class="bi bi-star-fill text-warning"></i> <b>@(r.Rating?.ToString("0.0") ?? "New")</b></td>
+                                    <td class="text-muted-2">@r.Played activities</td>
+                                    <td class="text-muted-2">@Ui.Ago(r.Request.RequestedAt)</td>
+                                    <td class="text-end text-nowrap">
+                                        <form method="post" asp-action="Reject" class="d-inline"><input type="hidden" name="requestId" value="@r.Request.RequestId" /><input type="hidden" name="activityId" value="@a.ActivityId" /><button class="btn-x btn-sm-x btn-danger-soft"><i class="bi bi-x-lg"></i> Reject</button></form>
+                                        <form method="post" asp-action="Accept" class="d-inline"><input type="hidden" name="requestId" value="@r.Request.RequestId" /><input type="hidden" name="activityId" value="@a.ActivityId" /><button class="btn-x btn-sm-x btn-success-soft"><i class="bi bi-check-lg"></i> Accept</button></form>
+                                    </td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="col-xl-4">
+                <div class="card-x card-pad">
+                    <h2 class="section-title mb-3">Participants (@Model.Participants.Count)</h2>
+                    @foreach (var p in Model.Participants)
+                    {
+                        <div class="d-flex align-items-center gap-2 py-2 border-bottom">
+                            <span class="avatar sm @Ui.AvatarClass(p.UserId)">@Ui.Initials(p.Name)</span>
+                            <span class="fw-semibold flex-grow-1">@p.Name</span>
+                            @if (p.UserId == a.CreatorId)
+                            {
+                                <span class="tag tag-navy">You · Host</span>
+                            }
+                            else if (!ParticipationRules.CanRemoveParticipants(a.StartsAt))
+                            {
+                                <span class="small-2 text-muted-2" title="Participants can't be removed in the last @ParticipationRules.RemoveLockHours hours"><i class="bi bi-lock"></i> Locked</span>
+                            }
+                            else
+                            {
+                                <form method="post" asp-action="Remove">
+                                    <input type="hidden" name="activityId" value="@a.ActivityId" /><input type="hidden" name="userId" value="@p.UserId" />
+                                    <button class="btn-link-danger" data-confirm="Remove @p.Name?" data-confirm-text="They will be notified and the next person on the waiting list will take the spot." data-confirm-btn="Remove">Remove</button>
+                                </form>
+                            }
+                        </div>
+                    }
+                    <p class="small-2 text-muted-2 mt-3 mb-0">When the activity is full, new requests go to the waiting list automatically. You can remove participants until @ParticipationRules.RemoveLockHours hours before the start.</p>
+                </div>
+            </div>
+        </div>
+    }
+}
+else if (Model.Tab == "joined" || Model.Tab == "waiting")
+{
+    var list = Model.Tab == "joined" ? Model.Joined : Model.Waiting;
+    if (list.Count == 0)
+    {
+        <div class="card-x card-pad text-center py-5">
+            <h5 class="fw-bold">@(Model.Tab == "joined" ? "You haven't joined any upcoming activities" : "You're not on any waiting list")</h5>
+            <a class="btn-x btn-dark-x mt-2" asp-controller="Activities" asp-action="Index">Explore activities</a>
+        </div>
+    }
+    <div class="d-flex flex-column gap-3">
+        @foreach (var c in list)
+        {
+            var a = c.Activity; var key = Ui.SportKey(c.SportName);
+            <div class="card-x card-pad d-flex flex-wrap align-items-center gap-3">
+                <span class="fac-icon sp-@key" style="width:56px;height:56px;font-size:22px"><i class="bi bi-lightning-charge"></i></span>
+                <div class="flex-grow-1">
+                    <div class="d-flex gap-2 mb-1">
+                        <span class="chip sp-@key">@c.SportName</span>
+                        @switch (c.State)
+                        {
+                            case UserActivityState.Accepted:
+                                <span class="tag tag-green">Accepted</span>
+                                break;
+                            case UserActivityState.Pending:
+                                <span class="tag tag-orange">Request pending</span>
+                                break;
+                            case UserActivityState.Waiting:
+                                <span class="tag tag-orange">Waiting list · #@c.WaitingPosition</span>
+                                break;
+                        }
+                    </div>
+                    <h3 class="act-title fs-6">@a.Title</h3>
+                    <div class="d-flex gap-3 flex-wrap">
+                        <span class="meta"><i class="bi bi-calendar3"></i>@Ui.When(a.ActivityDate, a.StartTime)</span>
+                        <span class="meta"><i class="bi bi-geo-alt"></i>@a.Location</span>
+                        <span class="meta"><i class="bi bi-person"></i>Hosted by @c.HostName</span>
+                    </div>
+                </div>
+                <div class="small-2 fw-semibold text-end" style="min-width:110px">@c.Accepted/@a.Capacity players<br /><span class="@(c.IsFull ? "text-danger" : "text-muted-2")">@(c.IsFull ? "Full" : $"{c.SpotsLeft} spots")</span></div>
+                <div class="d-flex gap-2">
+                    <a class="btn-x btn-outline-x" asp-controller="Activities" asp-action="Details" asp-route-id="@a.ActivityId">View</a>
+                    @if (c.State == UserActivityState.Accepted && !ParticipationRules.CanRemoveParticipants(a.StartsAt))
+                    {
+                        <span class="small-2 text-muted-2" title="You can't leave in the last @ParticipationRules.RemoveLockHours hours before the start"><i class="bi bi-lock"></i> Locked</span>
+                    }
+                    else if (c.State == UserActivityState.Accepted)
+                    {
+                        <form method="post" asp-controller="Activities" asp-action="Leave" asp-route-id="@a.ActivityId"><input type="hidden" name="returnUrl" value="@returnUrl" />
+                            <button class="btn-x btn-danger-soft" data-confirm="Leave @a.Title?" data-confirm-text="Your spot will be given to the next person on the waiting list." data-confirm-btn="Leave">Leave</button></form>
+                    }
+                    else if (c.State == UserActivityState.Pending)
+                    {
+                        <form method="post" asp-controller="Activities" asp-action="CancelRequest" asp-route-id="@a.ActivityId"><input type="hidden" name="returnUrl" value="@returnUrl" />
+                            <button class="btn-x btn-danger-soft">Cancel request</button></form>
+                    }
+                    else if (c.State == UserActivityState.Waiting)
+                    {
+                        <form method="post" asp-controller="Activities" asp-action="LeaveWaitingList" asp-route-id="@a.ActivityId"><input type="hidden" name="returnUrl" value="@returnUrl" />
+                            <button class="btn-x btn-danger-soft">Leave Waiting List</button></form>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+    @if (Model.Tab == "waiting" && list.Count > 0)
+    {
+        <p class="small-2 text-muted-2 mt-3"><i class="bi bi-info-circle me-1"></i>If a participant leaves, the next person in line is added automatically and gets a notification.</p>
+    }
+}
+
+else
+{
+    if (Model.Completed.Count == 0)
+    {
+        <div class="card-x card-pad text-center py-5"><h5 class="fw-bold mb-0">No completed activities yet</h5></div>
+    }
+    <div class="d-flex flex-column gap-3">
+        @foreach (var row in Model.Completed)
+        {
+            var c = row.Card; var a = c.Activity; var key = Ui.SportKey(c.SportName);
+            <div class="card-x card-pad d-flex flex-wrap align-items-center gap-3">
+                <span class="fac-icon sp-@key" style="width:56px;height:56px;font-size:22px"><i class="bi bi-check2-circle"></i></span>
+                <div class="flex-grow-1">
+                    <div class="d-flex gap-2 mb-1"><span class="chip sp-@key">@c.SportName</span><span class="tag tag-grey">Completed</span></div>
+                    <h3 class="act-title fs-6">@a.Title</h3>
+                    <div class="d-flex gap-3 flex-wrap">
+                        <span class="meta"><i class="bi bi-calendar3"></i>@Ui.When(a.ActivityDate, a.StartTime)</span>
+                        <span class="meta"><i class="bi bi-geo-alt"></i>@a.Location</span>
+                        <span class="meta"><i class="bi bi-person"></i>Hosted by @c.HostName</span>
+                    </div>
+                </div>
+                @* XP summary: appears while the mouse is over the badge (or it has keyboard focus), no click, page stays *@
+                <span class="xp-tip" tabindex="0">
+                    <span class="tag tag-lime">+@row.XpEarned XP earned <i class="bi bi-info-circle"></i></span>
+                    <span class="xp-tip-box" role="tooltip">
+                        @if (row.XpLines.Count == 0)
+                        {
+                            <span class="xp-tip-empty">No XP for this activity (e.g. marked as not attended).</span>
+                        }
+                        @foreach (var line in row.XpLines)
+                        {
+                            <span class="xp-tip-row"><span>@line.Label@(line.Count > 1 ? $" ×{line.Count}" : "")</span><b>+@line.Points</b></span>
+                        }
+                        @if (row.XpLines.Count > 0)
+                        {
+                            <span class="xp-tip-row xp-tip-total"><span>Total</span><b>+@row.XpEarned XP</b></span>
+                        }
+                    </span>
+                </span>
+                <span class="small-2 text-muted-2" style="min-width:120px">@(row.RatedCount == 0 ? "Not rated yet" : $"You rated {row.RatedCount} {(row.RatedCount == 1 ? "player" : "players")}")</span>
+                @if (row.CanTakeAttendance)
+                {
+                    <a class="btn-x @(row.AttendanceTaken ? "btn-outline-x" : "btn-dark-x")" asp-action="Attendance" asp-route-id="@a.ActivityId"><i class="bi bi-clipboard-check"></i> @(row.AttendanceTaken ? (row.AbsentCount > 0 ? $"Attendance · {row.AbsentCount} absent" : "Attendance ✓") : "Take attendance")</a>
+                }
+                @if (row.RatedCount < row.TeammateCount)
+                {
+                    <a class="btn-x btn-lime" asp-route-tab="completed" asp-route-rate="@a.ActivityId"><i class="bi bi-star"></i> Rate players</a>
+                }
+                else
+                {
+                    <a class="btn-x btn-outline-x" asp-controller="Activities" asp-action="Details" asp-route-id="@a.ActivityId">View</a>
+                }
+            </div>
+        }
+    </div>
+    @if (Model.Rate != null)
+    {
+        <partial name="_RateModal" model="Model.Rate" />
+    }
+}

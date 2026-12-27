@@ -1,0 +1,150 @@
+@model ActivityDetailPage
+@{
+    var c = Model.Card;
+    var a = c.Activity;
+    var key = Ui.SportKey(c.SportName);
+    ViewData["Title"] = a.Title;
+    var returnUrl = Context.Request.Path.ToString();
+    var pct = a.Capacity == 0 ? 0 : Math.Min(100, c.Accepted * 100 / a.Capacity);
+    int shown = 6;
+}
+@* 05 · Activity Detail *@
+<div class="breadcrumb-lite"><a asp-action="Index">Explore</a> <i class="bi bi-chevron-right mx-1 small"></i> <b>@a.Title</b></div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card-x overflow-hidden">
+            <div class="bar-@key position-relative" style="height:150px">
+                <svg width="100%" height="150" viewBox="0 0 700 150" preserveAspectRatio="none" style="position:absolute;inset:0;opacity:.35" aria-hidden="true">
+                    <line x1="350" y1="0" x2="350" y2="150" stroke="#fff" stroke-width="2" /><circle cx="350" cy="75" r="55" stroke="#fff" stroke-width="2" fill="none" />
+                    <rect x="-2" y="35" width="70" height="80" stroke="#fff" stroke-width="2" fill="none" /><rect x="632" y="35" width="70" height="80" stroke="#fff" stroke-width="2" fill="none" />
+                </svg>
+                <div class="position-absolute d-flex gap-2" style="left:24px;bottom:18px">
+                    <span class="chip bg-white" style="color:inherit">@c.SportName</span>
+                    <span class="tag tag-navy">@(a.IsOffCampus ? "Off campus" : "On campus")</span>
+                    @if (c.HostIsClub) { <span class="tag tag-lime">Club activity</span> }
+                </div>
+            </div>
+            <div class="card-pad p-4">
+                <div class="d-flex justify-content-between align-items-start gap-3">
+                    <h1 class="page-title">@a.Title</h1>
+                    @if (a.Status == ActivityStatus.Cancelled) { <span class="tag tag-red">Cancelled</span> }
+                    else if (a.Status == ActivityStatus.Completed) { <span class="tag tag-grey">Completed</span> }
+                    else if (c.IsFull) { <span class="tag tag-red">Full</span> }
+                    else { <span class="tag tag-green">@c.SpotsLeft @(c.SpotsLeft == 1 ? "spot" : "spots") left</span> }
+                </div>
+                <div class="d-flex flex-wrap gap-4 my-3">
+                    <span class="meta"><i class="bi bi-calendar3"></i>@Ui.LongDate(a.ActivityDate)</span>
+                    <span class="meta"><i class="bi bi-clock"></i>@Ui.Time(a.StartTime) – @Ui.Time(a.EndTime)</span>
+                    <span class="meta"><i class="bi bi-geo-alt"></i>@a.Location
+                        @if (a.IsOffCampus)
+                        {
+                            @* free link (no API): opens Google Maps at the pinned point, or searches the typed address *@
+                            var q = a.Latitude != null && a.Longitude != null
+                                ? FormattableString.Invariant($"{a.Latitude},{a.Longitude}")
+                                : a.Location;
+                            <a class="maps-link" href="https://www.google.com/maps/search/?api=1&query=@Uri.EscapeDataString(q)" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Open in Google Maps</a>
+                        }
+                    </span>
+                    <span class="meta"><i class="bi bi-flag"></i>@Ui.Skill(a.SkillLevel)</span>
+                </div>
+                @if (!string.IsNullOrEmpty(a.Description))
+                {
+                    <p class="mb-3" style="white-space:pre-line">@a.Description</p>
+                }
+                <hr />
+                <div class="d-flex align-items-center gap-3 flex-wrap">
+                    <span class="avatar lg @Ui.AvatarClass(Model.Organizer.UserId)">@Ui.Initials(Model.Organizer.Name)</span>
+                    <div>
+                        <div class="small-2 text-muted-2">Organized by</div>
+                        <div class="fw-bold fs-6">@(c.HostIsClub ? $"{c.HostName} · {Model.Organizer.Name}" : Model.Organizer.Name)</div>
+                    </div>
+                    <span class="meta ms-2"><i class="bi bi-star-fill text-warning"></i>@(Model.Organizer.Rating?.ToString("0.0") ?? "New") · @Model.OrganizerActivities activities</span>
+                    <div class="ms-auto">
+                        @if (a.Status == ActivityStatus.Open)
+                        {
+                            switch (c.State)
+                            {
+                                case UserActivityState.Organizer:
+                                    <a class="btn-x btn-outline-x" asp-controller="MyActivities" asp-action="Index" asp-route-activityId="@a.ActivityId"><i class="bi bi-gear"></i> Manage requests</a>
+                                    <a class="btn-x btn-outline-x" asp-action="Edit" asp-route-id="@a.ActivityId"><i class="bi bi-pencil"></i> Edit</a>
+                                    break;
+                                case UserActivityState.Accepted when !ParticipationRules.CanRemoveParticipants(a.StartsAt):
+                                    <span class="small-2 text-muted-2" title="You can't leave in the last @ParticipationRules.RemoveLockHours hours before the start"><i class="bi bi-lock"></i> You can't leave in the last @ParticipationRules.RemoveLockHours hours</span>
+                                    break;
+                                case UserActivityState.Accepted:
+                                    <form method="post" asp-action="Leave" asp-route-id="@a.ActivityId" class="d-inline">
+                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                        <button class="btn-x btn-danger-soft" data-confirm="Leave @a.Title?" data-confirm-text="Your spot will be given to the next person on the waiting list." data-confirm-btn="Leave activity">Leave activity</button>
+                                    </form>
+                                    break;
+                                case UserActivityState.Pending:
+                                    <form method="post" asp-action="CancelRequest" asp-route-id="@a.ActivityId" class="d-inline">
+                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                        <button class="btn-x btn-outline-x">Request sent · Cancel</button>
+                                    </form>
+                                    break;
+                                case UserActivityState.None:
+                                    <form method="post" asp-action="@(c.IsFull ? "JoinWaitingList" : "Join")" asp-route-id="@a.ActivityId" class="d-inline">
+                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                        <button class="btn-x @(c.IsFull ? "btn-outline-x" : "btn-dark-x")">@(c.IsFull ? "Join Waiting List" : "Request to Join")</button>
+                                    </form>
+                                    break;
+                            }
+                        }
+                        else if (Model.CanRate)
+                        {
+                            <a class="btn-x btn-lime" asp-controller="MyActivities" asp-action="Index" asp-route-tab="completed" asp-route-rate="@a.ActivityId"><i class="bi bi-star"></i> Rate players</a>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4 d-flex flex-column gap-3">
+        <div class="card-x card-pad">
+            <div class="card-head mb-2"><h2 class="section-title">Participants</h2><b>@c.Accepted/@a.Capacity</b></div>
+            <div class="bar mb-3"><span class="bar-football" style="width:@pct%"></span></div>
+            @foreach (var p in Model.Participants.Take(shown))
+            {
+                <div class="d-flex align-items-center gap-2 py-2 border-bottom">
+                    <span class="avatar @Ui.AvatarClass(p.UserId)">@Ui.Initials(p.Name == "You" ? User.Identity!.Name! : p.Name)</span>
+                    <div class="flex-grow-1">
+                        <div class="fw-semibold">@p.Name</div>
+                        <div class="small-2 text-muted-2"><i class="bi bi-star-fill text-warning"></i> @(p.Rating?.ToString("0.0") ?? "New")</div>
+                    </div>
+                    @if (p.UserId == a.CreatorId) { <span class="tag tag-navy">Host</span> }
+                </div>
+            }
+            @if (Model.Participants.Count > shown)
+            {
+                <div class="text-center small-2 fw-semibold pt-2">+ @(Model.Participants.Count - shown) more players</div>
+            }
+        </div>
+
+        @if (Model.WaitingList.Count > 0 || c.State == UserActivityState.Waiting)
+        {
+            <div class="card-x card-pad">
+                <div class="card-head"><h2 class="section-title">Waiting list</h2><span class="tag tag-orange">@Model.WaitingList.Count @(Model.WaitingList.Count == 1 ? "person" : "people")</span></div>
+                @for (int i = 0; i < Model.WaitingList.Count; i++)
+                {
+                    var w = Model.WaitingList[i];
+                    <div class="d-flex align-items-center gap-3 py-2 px-2 rounded-3" style="@(w.Name == "You" ? "background:var(--bg)" : "")">
+                        <b style="width:14px">@(i + 1)</b>
+                        <span class="avatar sm @Ui.AvatarClass(w.UserId)">@Ui.Initials(w.Name == "You" ? User.Identity!.Name! : w.Name)</span>
+                        <span class="fw-semibold">@w.Name</span>
+                    </div>
+                }
+                @if (c.State == UserActivityState.Waiting)
+                {
+                    <div class="alert-x warn mt-3"><i class="bi bi-hourglass-split"></i><div><b>You're #@c.WaitingPosition in line.</b> If a player leaves, you'll be added automatically and notified.</div></div>
+                    <form method="post" asp-action="LeaveWaitingList" asp-route-id="@a.ActivityId" class="mt-3">
+                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                        <button class="btn-x btn-outline-x btn-block">Leave Waiting List</button>
+                    </form>
+                }
+            </div>
+        }
+    </div>
+</div>

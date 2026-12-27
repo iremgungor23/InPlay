@@ -1,0 +1,193 @@
+@model ActivityFormPage
+@{
+    var f = Model.Form;
+    ViewData["Title"] = Model.IsEdit ? "Edit Activity" : "Create Activity";
+    string Err(string k) => Model.Errors.ContainsKey(k) ? "is-err" : "";
+    var durations = new[] { 30, 45, 60, 90, 120, 150, 180, 240 };
+    var facilityName = Model.Facilities.FirstOrDefault(x => x.FacilityId == f.FacilityId)?.FacilityName;
+    var lockSlot = f.FromCalendar && !Model.IsEdit; // date & time come from the chosen calendar slot
+}
+@* 06 · Create Activity  /  06b · Validation error  /  06c · Edit Activity *@
+<div class="breadcrumb-lite"><a asp-controller="MyActivities" asp-action="Index">My Activities</a> <i class="bi bi-chevron-right mx-1 small"></i> <b>@ViewData["Title"]</b></div>
+
+<div class="row justify-content-center">
+<div class="col-xl-9">
+<form method="post" asp-action="@(Model.IsEdit ? "Edit" : "Create")" id="activityForm" class="card-x p-4 p-md-5" novalidate>
+    <input type="hidden" name="ActivityId" value="@f.ActivityId" />
+    <input type="hidden" name="FromCalendar" value="@(f.FromCalendar ? "true" : "false")" />
+    <input type="hidden" name="IsOffCampus" value="@(f.IsOffCampus ? "true" : "false")" />
+    <h1 class="page-title">@(Model.IsEdit ? "Edit activity" : "Create an activity")</h1>
+    <div class="page-sub mb-4">@(Model.IsEdit ? "Participants will be notified if you change the date, time or location." : "Fill in the details — other students will be able to send you join requests.")</div>
+
+    @if (lockSlot)
+    {
+        <div class="alert-x info mb-4"><i class="bi bi-calendar-check"></i><div><b>@facilityName · @(f.Date == null ? "" : Ui.LongDate(f.Date.Value)) · @(f.StartTime == null ? "" : Ui.Time(f.StartTime.Value))</b><br />When you publish, this facility is reserved for your activity automatically.</div></div>
+    }
+    else if (!Model.IsEdit && f.IsOffCampus)
+    {
+        <div class="alert-x info mb-4"><i class="bi bi-info-circle"></i><div><b>Off-campus activity.</b> Playing at a campus facility? Book a slot in <a class="fw-bold text-decoration-underline" asp-controller="Facilities" asp-action="Index">Facilities</a>.</div></div>
+    }
+
+    @if (Model.Errors.Count > 0)
+    {
+        <div class="alert-x err mb-4"><i class="bi bi-exclamation-circle"></i><div><b>Please fix the highlighted fields</b><br />Your activity @(Model.IsEdit ? "wasn’t saved" : "wasn’t published") yet.</div></div>
+    }
+
+    @if (Model.IsEdit)
+    {
+        <div class="mb-4">
+            <span class="form-label-x">Organized as</span>
+            <span class="tag tag-grey">@(Model.ClubName ?? "Myself")</span>
+            <input type="hidden" name="OrganizeAs" value="@f.OrganizeAs" />
+        </div>
+    }
+    else if (Model.Clubs.Count > 0)
+    {
+        <div class="mb-4">
+            <span class="form-label-x">Organize as</span>
+            <div class="seg">
+                <input type="radio" id="org-0" name="OrganizeAs" value="0" checked="@(f.OrganizeAs == 0)" /><label for="org-0">Myself</label>
+                @foreach (var club in Model.Clubs)
+                {
+                    <input type="radio" id="org-@club.ClubId" name="OrganizeAs" value="@club.ClubId" checked="@(f.OrganizeAs == club.ClubId)" />
+                    <label for="org-@club.ClubId">@club.DisplayName <span class="tag tag-lime ms-1">Rep</span></label>
+                }
+            </div>
+            @if (Model.Errors.TryGetValue("OrganizeAs", out var oe)) { <div class="err-text">@oe</div> }
+        </div>
+    }
+    else
+    {
+        <input type="hidden" name="OrganizeAs" value="0" />
+    }
+
+    <div class="row g-3">
+        <div class="col-md-5">
+            <label class="form-label-x" for="SportTypeId">Sport type</label>
+            <select class="select-x @Err("SportTypeId")" id="SportTypeId" name="SportTypeId">
+                @foreach (var s in Model.Sports)
+                {
+                    <option value="@s.SportTypeId" selected="@(s.SportTypeId == f.SportTypeId)" data-other="@(s.SportName == ActivityService.OtherSportName ? "true" : null)">@s.SportName</option>
+                }
+            </select>
+            @* shown only when "Other" is selected (see script below) *@
+            <div id="customSportBox" class="mt-2" hidden="@(!Model.Sports.Any(s => s.SportTypeId == f.SportTypeId && s.SportName == ActivityService.OtherSportName))">
+                <input class="input-x @Err("CustomSportName")" id="CustomSportName" name="CustomSportName" value="@f.CustomSportName" maxlength="40" placeholder="Which sport? e.g. Frisbee" aria-label="Sport name" />
+                @if (Model.Errors.TryGetValue("CustomSportName", out var cse)) { <div class="err-text">@cse</div> }
+            </div>
+        </div>
+        <div class="col-md-7">
+            <label class="form-label-x" for="Title">Title</label>
+            <input class="input-x @Err("Title")" id="Title" name="Title" value="@f.Title" maxlength="80" />
+            @if (Model.Errors.TryGetValue("Title", out var te)) { <div class="err-text">@te</div> }
+        </div>
+        <div class="col-md-4">
+            <label class="form-label-x" for="Date">Date</label>
+            <input type="date" class="input-x @Err("Date")" id="Date" name="Date" value="@(f.Date?.ToString("yyyy-MM-dd"))" min="@DateTime.Today.ToString("yyyy-MM-dd")" readonly="@lockSlot" />
+            @if (Model.Errors.TryGetValue("Date", out var de)) { <div class="err-text">@de</div> }
+        </div>
+        <div class="col-md-4">
+            <label class="form-label-x" for="StartTime">Start time</label>
+            <input type="time" class="input-x @Err("StartTime")" id="StartTime" name="StartTime" value="@(f.StartTime?.ToString("HH:mm"))" step="900" readonly="@lockSlot" />
+            @if (Model.Errors.TryGetValue("StartTime", out var se)) { <div class="err-text">@se</div> }
+        </div>
+        <div class="col-md-4">
+            <label class="form-label-x" for="DurationMinutes">Duration</label>
+            <select class="select-x @Err("DurationMinutes")" id="DurationMinutes" name="DurationMinutes">
+                @foreach (var d in durations.Union(new[] { f.DurationMinutes }).Where(x => x > 0).OrderBy(x => x)) { @Ui.Opt(d, $"{d} min", d == f.DurationMinutes) }
+            </select>
+            @if (Model.Errors.TryGetValue("DurationMinutes", out var due)) { <div class="err-text">@due</div> }
+        </div>
+
+        <div class="col-12">
+            <label class="form-label-x" for="OffCampusLocation">Location</label>
+            @if (!f.IsOffCampus)
+            {
+                @* campus facility chosen on the Facilities calendar – shown read-only *@
+                <input type="hidden" name="FacilityId" value="@f.FacilityId" />
+                <div class="input-x d-flex align-items-center gap-2 @Err("Location")" style="background:var(--bg)"><i class="bi bi-geo-alt"></i><b>@(facilityName ?? "Campus facility")</b><span class="tag tag-blue ms-auto">On campus</span></div>
+                <div id="facilityCheck" class="@(Model.FacilityCheckOk ? "ok-text" : "err-text")">@(Model.FacilityCheck == null || Model.Errors.ContainsKey("Location") ? "" : (Model.FacilityCheckOk ? "✓ " : "") + Model.FacilityCheck)</div>
+            }
+            else
+            {
+                @* address suggestions from Photon (OpenStreetMap data) – see wwwroot/js/site.js "address suggestions" *@
+                <div class="place-search" data-place-search>
+                    <input class="input-x @Err("Location")" id="OffCampusLocation" name="OffCampusLocation" value="@f.OffCampusLocation" maxlength="160"
+                           autocomplete="off" placeholder="Start typing, e.g. Şile Sahili" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="placeList" />
+                    <input type="hidden" name="Latitude" value="@f.Latitude" data-lat />
+                    <input type="hidden" name="Longitude" value="@f.Longitude" data-lng />
+                    <ul class="place-list" id="placeList" role="listbox" hidden></ul>
+                </div>
+                <div class="place-hint" data-place-hint>@(string.IsNullOrEmpty(f.Latitude) ? "Pick a suggestion to add a Google Maps link, or type the address yourself." : "✓ Location pinned – participants get a Google Maps link.")</div>
+            }
+            @if (Model.Errors.TryGetValue("Location", out var le)) { <div class="err-text">@le</div> }
+        </div>
+
+        <div class="col-md-6">
+            <label class="form-label-x" for="Capacity">Participant capacity</label>
+            <div class="stepper @Err("Capacity")">
+                <button type="button" data-step="-1" aria-label="Decrease">–</button>
+                <input id="Capacity" name="Capacity" type="number" value="@f.Capacity" min="1" max="100" />
+                <button type="button" data-step="1" aria-label="Increase">+</button>
+            </div>
+            @if (Model.Errors.TryGetValue("Capacity", out var ce)) { <div class="err-text">@ce</div> }
+            else if (Model.IsEdit) { <div class="help-text">Can’t be lower than current participants (@Model.CurrentParticipants).</div> }
+        </div>
+        <div class="col-md-6">
+            <label class="form-label-x" for="SkillLevel">Skill level</label>
+            <select class="select-x" id="SkillLevel" name="SkillLevel">
+                @foreach (var lvl in Enum.GetValues<SkillLevel>()) { @Ui.Opt(lvl, Ui.Skill(lvl), lvl == f.SkillLevel) }
+            </select>
+        </div>
+        <div class="col-12">
+            <label class="form-label-x" for="Description">Description (optional)</label>
+            <textarea class="textarea-x @Err("Description")" id="Description" name="Description" rows="4" maxlength="1000">@f.Description</textarea>
+            @if (Model.Errors.TryGetValue("Description", out var dse)) { <div class="err-text">@dse</div> }
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-4 pt-3 border-top">
+        <div>
+            @if (Model.IsEdit)
+            {
+                <button type="submit" form="cancelActivityForm" class="btn-x btn-danger-soft"
+                        data-confirm="Cancel this activity?" data-confirm-text="All participants and people on the waiting list will be notified. This can't be undone." data-confirm-btn="Cancel activity">
+                    Cancel activity
+                </button>
+            }
+        </div>
+        <div class="d-flex gap-2">
+                    @if (Model.IsEdit)
+                    {
+                        <a class="btn-x btn-outline-x" asp-controller="MyActivities" asp-action="Index" asp-route-tab="organizing" asp-route-activityId="@f.ActivityId">Cancel</a>
+                    }
+                    else
+                    {
+                        <a class="btn-x btn-outline-x" asp-controller="MyActivities" asp-action="Index">Cancel</a>
+                    }
+            <button class="btn-x btn-dark-x" type="submit">@(Model.IsEdit ? "Save changes" : "Publish Activity")</button>
+        </div>
+    </div>
+</form>
+@if (Model.IsEdit)
+{
+    <form id="cancelActivityForm" method="post" asp-action="Cancel" asp-route-id="@f.ActivityId"></form>
+}
+</div>
+</div>
+
+@section Scripts {
+<script>
+// "Other" sport → show a box to type the sport name
+(function () {
+    const sel = document.getElementById("SportTypeId"), box = document.getElementById("customSportBox");
+    if (!sel || !box) return;
+    const upd = () => {
+        const isOther = sel.options[sel.selectedIndex]?.dataset.other === "true";
+        box.hidden = !isOther;
+        if (isOther) document.getElementById("CustomSportName").focus();
+    };
+    sel.addEventListener("change", upd);
+})();
+</script>
+}

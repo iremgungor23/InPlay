@@ -1,0 +1,141 @@
+@model AdminClubsPage
+@{
+    ViewData["Title"] = "Clubs & Teams";
+    string CategoryTag(ClubCategory c) => c switch { ClubCategory.Men => "tag-blue", ClubCategory.Women => "tag-purple", _ => "tag-grey" };
+}
+@* Admin – Clubs & Teams: list, add, edit, activate/deactivate, delete *@
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Clubs &amp; Teams</h1>
+        <div class="page-sub">University clubs and teams used in training schedules, representative applications and club activities.</div>
+    </div>
+    <a class="btn-x btn-dark-x" asp-action="AddClub"><i class="bi bi-plus-lg"></i> Add club / team</a>
+</div>
+
+<div class="row g-3 mb-4">
+    @foreach (var (icon, bg, color, value, label) in new[] {
+        ("bi-people", "var(--lime-soft)", "#4E6B00", Model.ActiveCount, "Active clubs & teams"),
+        ("bi-gender-male", "var(--blue-soft)", "var(--blue)", Model.MenCount, "Men's teams"),
+        ("bi-gender-female", "var(--purple-soft)", "var(--purple)", Model.WomenCount, "Women's teams"),
+        ("bi-pause-circle", "#EEF1F4", "var(--muted)", Model.InactiveCount, "Inactive") })
+    {
+        <div class="col-6 col-xl-3">
+            <div class="card-x card-pad d-flex align-items-center gap-3">
+                <span class="fac-icon" style="background:@bg;color:@color"><i class="bi @icon"></i></span>
+                <div><div class="fs-4 fw-bold lh-1">@value</div><div class="small-2 text-muted-2">@label</div></div>
+            </div>
+        </div>
+    }
+</div>
+
+<div class="seg mb-3">
+    @foreach (var (key, label) in new[] { ("all", "All"), ("men", "Men"), ("women", "Women"), ("mixed", "Mixed"), ("inactive", "Inactive") })
+    {
+        <a class="@(Model.Filter == key ? "active" : "")" asp-action="Clubs" asp-route-filter="@key">@label</a>
+    }
+</div>
+
+<div class="card-x">
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="text-center text-muted-2 py-5">
+            <i class="bi bi-people fs-2 d-block mb-2"></i>
+            No clubs in this list yet.
+        </div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table-x">
+                <thead><tr><th>Club / team</th><th>Sport</th><th>Category</th><th>Trainings</th><th>Representatives</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var r in Model.Rows)
+                {
+                    var c = r.Club;
+                    var key = Ui.SportKey(r.Sport);
+                    <tr class="@(c.IsActive ? "" : "row-muted")">
+                        <td>
+                            <div class="fw-semibold">@c.ClubName</div>
+                            @if (!string.IsNullOrEmpty(c.Description)) { <div class="small-2 text-muted-2">@c.Description</div> }
+                        </td>
+                        <td>@if (r.Sport != "—") { <span class="chip sp-@key">@r.Sport</span> } else { <span class="text-muted-2">—</span> }</td>
+                        <td><span class="tag @CategoryTag(c.Category)">@c.Category</span></td>
+                        <td class="text-muted-2">@(r.Trainings == 0 ? "—" : $"{r.Trainings} weekly")</td>
+                        <td class="text-muted-2">@(r.Representatives == 0 ? "—" : r.Representatives.ToString())</td>
+                        <td>@if (c.IsActive) { <span class="tag tag-green">Active</span> } else { <span class="tag tag-grey">Inactive</span> }</td>
+                        <td class="text-end text-nowrap">
+                            <a class="icon-btn d-inline-grid" style="width:34px;height:34px" asp-action="EditClub" asp-route-id="@c.ClubId" title="Edit"><i class="bi bi-pencil"></i></a>
+                            <form method="post" asp-action="SetClubActive" asp-route-id="@c.ClubId" class="d-inline">
+                                <input type="hidden" name="active" value="@((!c.IsActive).ToString().ToLower())" />
+                                <input type="hidden" name="filter" value="@Model.Filter" />
+                                @if (c.IsActive)
+                                {
+                                    <button class="icon-btn d-inline-grid" style="width:34px;height:34px" title="Deactivate"
+                                            data-confirm="Deactivate @c.DisplayName?" data-confirm-text="It will no longer appear in new training schedules, representative applications or 'organize as' options. Existing trainings and activities are kept." data-confirm-btn="Deactivate"><i class="bi bi-pause-circle"></i></button>
+                                }
+                                else
+                                {
+                                    <button class="icon-btn d-inline-grid" style="width:34px;height:34px;color:var(--green)" title="Activate"><i class="bi bi-play-circle"></i></button>
+                                }
+                            </form>
+                            <a class="icon-btn d-inline-grid text-danger" style="width:34px;height:34px" asp-action="Clubs" asp-route-filter="@Model.Filter" asp-route-delete="@c.ClubId" title="Delete"><i class="bi bi-trash"></i></a>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@if (Model.DeleteCandidate != null)
+{
+    var d = Model.DeleteCandidate;
+    <div class="modal fade" id="deleteModal" tabindex="-1" data-autoshow aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" style="max-width:460px">
+            <div class="modal-content p-4">
+                <div class="d-flex gap-3">
+                    <span class="fac-icon" style="background:var(--red-soft);color:var(--red)"><i class="bi bi-trash"></i></span>
+                    <div>
+                        <h5 class="fw-bold mb-1">Delete @d.Club.DisplayName?</h5>
+                        @if (d.HasRecords)
+                        {
+                            var uses = new[] {
+                                d.Trainings > 0 ? $"{d.Trainings} weekly training(s)" : null,
+                                d.Representatives > 0 ? $"{d.Representatives} representative(s)" : null,
+                                d.Activities > 0 ? $"{d.Activities} activit{(d.Activities == 1 ? "y" : "ies")}" : null }.Where(x => x != null).ToList();
+                            <p class="text-muted-2 mb-0">
+                                This club can't be deleted because @(uses.Count > 0 ? $"it has {string.Join(", ", uses)}" : "past trainings, applications or activities refer to it").
+                                Deactivate it instead – nothing is lost.
+                            </p>
+                        }
+                        else
+                        {
+                            <p class="text-muted-2 mb-0">This club has never been used. It will be removed permanently.</p>
+                        }
+                    </div>
+                </div>
+                <div class="d-flex justify-content-end gap-2 mt-4">
+                    <a class="btn-x btn-outline-x" asp-action="Clubs" asp-route-filter="@Model.Filter">Cancel</a>
+                    @if (d.HasRecords)
+                    {
+                        @if (d.Club.IsActive)
+                        {
+                            <form method="post" asp-action="SetClubActive" asp-route-id="@d.Club.ClubId" class="m-0">
+                                <input type="hidden" name="active" value="false" />
+                                <input type="hidden" name="filter" value="@Model.Filter" />
+                                <button class="btn-x btn-dark-x"><i class="bi bi-pause-circle"></i> Deactivate instead</button>
+                            </form>
+                        }
+                    }
+                    else
+                    {
+                        <form method="post" asp-action="DeleteClub" asp-route-id="@d.Club.ClubId" class="m-0">
+                            <button class="btn-x btn-danger-x">Delete club</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}

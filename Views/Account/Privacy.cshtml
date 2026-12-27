@@ -1,0 +1,52 @@
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Privacy Notice";
+}
+@* Privacy notice: which personal data InPlay keeps, why, and who can see it (KVKK No. 6698) *@
+<div class="auth-badge"><i class="bi bi-shield-lock"></i></div>
+<h2>Privacy Notice</h2>
+<div class="sub">How InPlay uses your personal data, in line with the Turkish Personal Data Protection Law No. 6698 (KVKK).</div>
+
+<div class="privacy-text small" style="max-height:55vh;overflow-y:auto;padding-right:6px">
+    <h6 class="fw-bold mt-3">Which data we keep</h6>
+    <ul>
+        <li>Your name and Işık University e-mail address.</li>
+        <li>Your password, stored only as a hash (it can't be read, not even by administrators).</li>
+        <li>Your favourite sports.</li>
+        <li>The activities you create or join, your participation requests and waiting list entries.</li>
+        <li>Your facility reservations and whether you attended them.</li>
+        <li>The ratings you give and receive, and the XP you earn.</li>
+        <li>Your notifications and a log of the actions you take in the system (for example "activity created"), with the time.</li>
+    </ul>
+
+    <h6 class="fw-bold mt-3">Why we keep it</h6>
+    <p>Only to run InPlay: to verify that you are a Işık University student, to let you organize and join activities, to reserve campus facilities, to apply the attendance rules, to calculate XP, the leaderboard and activity recommendations, and to send you notifications. We collect only the data these functions need.</p>
+
+    <h6 class="fw-bold mt-3">Who can see it</h6>
+    <ul>
+        <li><b>Other students</b> can see your name, your average rating, the number of activities you played, your XP on the leaderboard and the activities you take part in. Individual ratings are not shown to anyone.</li>
+        <li><b>Administrators</b> can see the information needed to manage facilities and teams: reservations, attendance and club representative applications, with names and e-mail addresses.</li>
+        <li>Your data is not sold or shared with third parties for any other purpose.</li>
+    </ul>
+
+    <h6 class="fw-bold mt-3">Services we use</h6>
+    <ul>
+        <li>Verification codes and password reset links are sent by e-mail through an SMTP mail service.</li>
+        <li>When you type an off-campus address, the text you type is sent to the OpenStreetMap-based Photon service to suggest addresses.</li>
+    </ul>
+
+    <h6 class="fw-bold mt-3">Your rights</h6>
+    <p>You can see your data on your profile and in My Activities, and you can change your name and sports on the Edit Profile page. Under KVKK you can also ask to learn, correct or delete your personal data. For these requests, contact the InPlay administrator.</p>
+</div>
+
+<div class="auth-divider"></div>
+<div class="auth-foot">
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <a class="a-link-purple" asp-controller="Profile" asp-action="Edit"><i class="bi bi-arrow-left"></i> Back to profile</a>
+    }
+    else
+    {
+        <span><a class="a-link-purple" asp-action="Register"><i class="bi bi-arrow-left"></i> Back to sign up</a> · <a class="a-link-purple" asp-action="Login">Log in</a></span>
+    }
+</div>

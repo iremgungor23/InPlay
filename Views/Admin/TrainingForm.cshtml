@@ -1,0 +1,91 @@
+@model TrainingFormPage
+@{
+    var f = Model.Form;
+    var title = Model.IsEdit ? "Edit training" : "New training schedule";
+    ViewData["Title"] = title;
+    var days = new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday };
+}
+@* 13b · Admin – New Training Schedule  /  13c · Admin – Edit Training *@
+<div class="breadcrumb-lite"><a asp-action="TrainingSchedules" asp-route-facilityId="@Model.FilterFacilityId">Club Training Schedules</a> <i class="bi bi-chevron-right mx-1 small"></i> <b>@title</b></div>
+<div class="mb-4">
+    <h1 class="page-title">@title</h1>
+    <div class="page-sub">@(Model.IsEdit ? "Change the club, facility, day or time of this training." : "Recurring trainings block the facility's booking slots automatically.")</div>
+</div>
+
+<form method="post" asp-action="@(Model.IsEdit ? "EditTraining" : "NewTraining")" asp-route-id="@(Model.IsEdit ? f.TrainingId.ToString() : "")" class="row g-4">
+    <input type="hidden" name="filterFacilityId" value="@Model.FilterFacilityId" />
+    <div class="col-xl-8">
+        <div class="card-x p-4">
+            @if (!string.IsNullOrEmpty(Model.Error))
+            {
+                <div class="alert-x err mb-4"><i class="bi bi-exclamation-circle"></i><div><b>@(Model.IsEdit ? "Changes weren't saved" : "Schedule wasn't saved")</b><br />@Model.Error</div></div>
+            }
+
+            <h2 class="section-title mb-3">Club &amp; facility</h2>
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <label class="form-label-x" for="ClubId">Club / team</label>
+                    <select class="select-x" id="ClubId" name="ClubId">
+                        @foreach (var c in Model.Clubs) { @Ui.Opt(c.ClubId, c.DisplayName + (c.IsActive ? "" : " (inactive)"), c.ClubId == f.ClubId) }
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label-x" for="FacilityId">Facility</label>
+                    <select class="select-x" id="FacilityId" name="FacilityId">
+                        @foreach (var x in Model.Facilities) { @Ui.Opt(x.FacilityId, x.FacilityName + (x.AvailabilityStatus == FacilityStatus.Maintenance ? " (maintenance)" : ""), x.FacilityId == f.FacilityId) }
+                    </select>
+                </div>
+            </div>
+
+            <h2 class="section-title">@(Model.IsEdit ? "Day" : "Days")</h2>
+            <div class="small-2 text-muted-2 mb-3">@(Model.IsEdit ? "Each training row is one weekday. To add more days, create a new schedule." : "Select every day the club trains at this time.")</div>
+            <div class="d-flex flex-wrap gap-2 mb-4">
+                @foreach (var d in days)
+                {
+                    if (Model.IsEdit)
+                    {
+                        <input type="radio" class="btn-check" id="d-@d" name="Days" value="@d" checked="@f.Days.Contains(d)" />
+                    }
+                    else
+                    {
+                        <input type="checkbox" class="btn-check" id="d-@d" name="Days" value="@d" checked="@f.Days.Contains(d)" />
+                    }
+                    <label class="btn btn-outline-dark rounded-3 px-3" for="d-@d">@d.ToString()[..3]</label>
+                }
+            </div>
+
+            <h2 class="section-title mb-3">Time</h2>
+            <div class="row g-3 mb-4" style="max-width:520px">
+                <div class="col-6"><label class="form-label-x" for="Start">Start</label><input class="input-x" type="time" id="Start" name="Start" value="@Ui.Time(f.Start)" required /></div>
+                <div class="col-6"><label class="form-label-x" for="End">End</label><input class="input-x" type="time" id="End" name="End" value="@Ui.Time(f.End)" required /></div>
+            </div>
+
+            @if (!Model.IsEdit)
+            {
+                <h2 class="section-title mb-3">Repeat</h2>
+                <div class="seg mb-3">
+                    <input type="radio" id="rp-w" name="Weekly" value="true" checked="@f.Weekly" /><label for="rp-w">Weekly</label>
+                    <input type="radio" id="rp-o" name="Weekly" value="false" checked="@(!f.Weekly)" /><label for="rp-o">Once (this week)</label>
+                </div>
+            }
+            <div class="mb-2" data-show-when="Weekly=true" style="max-width:260px">
+                <label class="form-label-x" for="ValidUntil">Valid until</label>
+                <input class="input-x" type="date" id="ValidUntil" name="ValidUntil" value="@(f.ValidUntil?.ToString("yyyy-MM-dd"))" />
+            </div>
+
+            <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+                <a class="btn-x btn-outline-x" asp-action="TrainingSchedules" asp-route-facilityId="@Model.FilterFacilityId">Cancel</a>
+                <button class="btn-x btn-dark-x" type="submit"><i class="bi bi-check-lg"></i> @(Model.IsEdit ? "Save changes" : "Save schedule")</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4 d-flex flex-column gap-3">
+        <div class="card-x card-pad">
+            <h2 class="section-title mb-3">How it works</h2>
+            <div class="d-flex gap-2 mb-2 small"><i class="bi bi-calendar-x text-primary"></i><span>Training times appear blue on the facility calendar and can't be booked by students.</span></div>
+            <div class="d-flex gap-2 mb-2 small"><i class="bi bi-shield-check text-success"></i><span>Overlaps with other trainings or existing reservations are blocked when you save.</span></div>
+            <div class="d-flex gap-2 small"><i class="bi bi-clock-history text-muted"></i><span>Times must be within the facility's opening hours.</span></div>
+        </div>
+    </div>
+</form>

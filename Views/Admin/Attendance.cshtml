@@ -1,0 +1,124 @@
+@model AdminAttendancePage
+@inject UserService Users
+@{
+    ViewData["Title"] = "Attendance";
+    string T(string t) => Model.Tab == t ? "active" : "";
+}
+@* 15 · Admin – Attendance / No-shows *@
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Facility Attendance</h1>
+        <div class="page-sub">Mark bookings where nobody showed up. The person who booked and every participant of the activity can't make reservations, create or join activities for @Model.RestrictionDays days.</div>
+    </div>
+    <nav class="seg">
+        <a class="@T("review")" asp-route-tab="review">To review (@Model.ToReview.Count)</a>
+        <a class="@T("attended")" asp-route-tab="attended">Attended (@Model.Attended.Count)</a>
+        <a class="@T("noshows")" asp-route-tab="noshows">Not attended (@Model.NoShows.Count)</a>
+        <a class="@T("restricted")" asp-route-tab="restricted">Restricted (@Model.Restricted.Count)</a>
+    </nav>
+</div>
+
+@if (Model.Tab == "restricted")
+{
+    <div class="card-x">
+        <div class="table-wrap">
+            <table class="table-x">
+                <thead><tr><th>Student</th><th>Restricted until</th><th></th></tr></thead>
+                <tbody>
+                @if (Model.Restricted.Count == 0) { <tr><td colspan="3" class="text-center text-muted-2 py-4">No restricted students right now.</td></tr> }
+                @foreach (var s in Model.Restricted)
+                {
+                    <tr>
+                        <td><div class="d-flex align-items-center gap-2"><span class="avatar @Ui.AvatarClass(s.UserId)">@Ui.Initials(s.Name)</span><div><div class="fw-semibold">@s.Name</div><div class="small-2 text-muted-2">@s.Email</div></div></div></td>
+                        <td><span class="tag tag-red">@s.Until.ToString("d MMM yyyy", Ui.En)</span></td>
+                        <td class="text-end small-2 text-muted-2">No reservations · no creating / joining activities</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+else
+{
+    var rows = Model.Tab switch
+    {
+        "noshows" => Model.NoShows,
+        "attended" => Model.Attended,
+        _ => Model.ToReview
+    };
+    var emptyText = Model.Tab switch
+    {
+        "noshows" => "No bookings marked as not attended.",
+        "attended" => $"No bookings marked as attended in the last {AttendanceService.AttendedListDays} days.",
+        _ => "Nothing to review – all past bookings are checked."
+    };
+    <div class="card-x">
+        <div class="table-wrap">
+            <table class="table-x">
+                <thead><tr><th>Facility</th><th>Date &amp; time</th><th>Booking</th><th>Affected students</th><th></th></tr></thead>
+                <tbody>
+                @if (rows.Count == 0)
+                {
+                    <tr><td colspan="5" class="text-center text-muted-2 py-4">@emptyText</td></tr>
+                }
+                @foreach (var r in rows)
+                {
+                    var res = r.Reservation;
+                    var names = string.Join(", ", r.AffectedUserIds.Select(id => Users.GetName(id)));
+                    <tr>
+                        <td class="fw-semibold">@r.Facility</td>
+                        <td class="text-muted-2 text-nowrap">@res.ReservationDate.ToString("ddd d MMM", Ui.En) · @Ui.Time(res.StartTime)–@Ui.Time(res.EndTime)</td>
+                        <td>
+                            @if (r.Activity != null)
+                            {
+                                <span class="tag tag-lime mb-1">Activity</span>
+                                <div class="fw-semibold small">@r.Activity.Title</div>
+                                <div class="small-2 text-muted-2">Organized by @r.BookedBy</div>
+                            }
+                            else
+                            {
+                                <span class="tag tag-grey mb-1">Personal booking</span>
+                                <div class="small">@r.BookedBy</div>
+                            }
+                        </td>
+                        <td>
+                            <div class="d-flex align-items-center gap-1" title="@names">
+                                @foreach (var id in r.AffectedUserIds.Take(5))
+                                {
+                                    <span class="avatar sm @Ui.AvatarClass(id)" style="margin-left:-6px;border:2px solid #fff">@Ui.Initials(Users.GetName(id))</span>
+                                }
+                                <span class="small-2 text-muted-2 ms-2">@r.AffectedUserIds.Count @(r.AffectedUserIds.Count == 1 ? "student" : "students")</span>
+                            </div>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            @if (Model.Tab == "noshows")
+                            {
+                                <form method="post" asp-action="UndoNoShow" asp-route-id="@res.ReservationId" class="d-inline">
+                                    <button class="btn-x btn-sm-x btn-outline-x" data-confirm="Undo 'Not attended'?" data-confirm-text="The booking will be marked as attended and the restriction for @r.AffectedUserIds.Count student(s) will be lifted." data-confirm-btn="Undo" data-confirm-style="dark"><i class="bi bi-arrow-counterclockwise"></i> Undo</button>
+                                </form>
+                            }
+                            else if (Model.Tab == "attended")
+                            {
+                                <span class="tag tag-lime me-2"><i class="bi bi-check-lg"></i> Attended</span>
+                                <form method="post" asp-action="MarkNoShow" asp-route-id="@res.ReservationId" asp-route-tab="attended" class="d-inline">
+                                    <button class="btn-x btn-sm-x btn-danger-soft" data-confirm="Change to not attended?" data-confirm-text="@names can't make reservations, create or join activities for @Model.RestrictionDays days." data-confirm-btn="Mark not attended"><i class="bi bi-person-x"></i> Not attended</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <form method="post" asp-action="MarkAttended" asp-route-id="@res.ReservationId" class="d-inline">
+                                    <button class="btn-x btn-sm-x btn-success-soft"><i class="bi bi-check-lg"></i> Attended</button>
+                                </form>
+                                <form method="post" asp-action="MarkNoShow" asp-route-id="@res.ReservationId" class="d-inline">
+                                    <button class="btn-x btn-sm-x btn-danger-soft" data-confirm="Mark as not attended?" data-confirm-text="@names can't make reservations, create or join activities for @Model.RestrictionDays days." data-confirm-btn="Mark not attended"><i class="bi bi-person-x"></i> Not attended</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

@@ -1,0 +1,153 @@
+@model FacilityFormPage
+@{
+    var f = Model.Form;
+    var title = Model.IsEdit ? "Edit facility" : "Add facility";
+    ViewData["Title"] = title;
+}
+@* 12c · Admin – Add Facility  /  12d · Admin – Edit Facility *@
+<div class="breadcrumb-lite"><a asp-action="Facilities">Facilities Management</a> <i class="bi bi-chevron-right mx-1 small"></i> <b>@(Model.IsEdit ? f.FacilityName : title)</b></div>
+<div class="mb-4">
+    <h1 class="page-title">@title</h1>
+    <div class="page-sub">@(Model.IsEdit ? "Update the facility details. Existing reservations are kept unless you set the facility to maintenance." : "Add a new campus sports facility. Students can book it as soon as it's active.")</div>
+</div>
+
+<form method="post" asp-action="@(Model.IsEdit ? "EditFacility" : "AddFacility")" asp-route-id="@(Model.IsEdit ? f.FacilityId.ToString() : "")" class="row g-4" id="addFacilityForm">
+    <div class="col-xl-8">
+        <div class="card-x p-4">
+            @if (!string.IsNullOrEmpty(Model.Error))
+            {
+                <div class="alert-x err mb-4"><i class="bi bi-exclamation-circle"></i><div><b>@(Model.IsEdit ? "Changes weren't saved" : "Facility wasn't added")</b><br />@Model.Error</div></div>
+            }
+
+            <h2 class="section-title">Basic information</h2>
+            <div class="small-2 text-muted-2 mb-3">This is how students see the facility on the Facilities page.</div>
+            <div class="row g-3 mb-4">
+                <div class="col-md-7">
+                    <label class="form-label-x" for="FacilityName">Name</label>
+                    <input class="input-x" id="FacilityName" name="FacilityName" value="@f.FacilityName" maxlength="100" required />
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label-x" for="SportTypeId">Sport type</label>
+                    <select class="select-x" id="SportTypeId" name="SportTypeId">
+                        @foreach (var s in Model.Sports) { @Ui.Opt(s.SportTypeId, s.SportName, s.SportTypeId == f.SportTypeId) }
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label class="form-label-x" for="Description">Short description (optional)</label>
+                    <input class="input-x" id="Description" name="Description" value="@f.Description" maxlength="60" />
+                    <div class="help-text">Shown under the name, e.g. surface type or number of tables.</div>
+                </div>
+            </div>
+
+            <h2 class="section-title">Opening days &amp; hours</h2>
+            <div class="small-2 text-muted-2 mb-3">Students can only book on open days. The booking calendar is split into slots of this length.</div>
+            <label class="form-label-x">Open on</label>
+            <div class="d-flex flex-wrap gap-2 mb-1" id="openDays">
+                @foreach (var d in SportsFacility.WeekMondayFirst)
+                {
+                    <input type="checkbox" class="btn-check" id="od-@d" name="OpenDays" value="@d" checked="@f.OpenDays.Contains(d)" />
+                    <label class="btn btn-outline-dark rounded-3 px-3" for="od-@d">@d.ToString()[..3]</label>
+                }
+            </div>
+            <div class="d-flex gap-3 mb-3 small-2">
+                <a href="#" class="fw-semibold" data-days="1,2,3,4,5">Weekdays</a>
+                <a href="#" class="fw-semibold" data-days="1,2,3,4,5,6,0">Every day</a>
+            </div>
+            <div class="row g-3 mb-4">
+                <div class="col-md-4"><label class="form-label-x" for="OpenTime">Opens</label><input class="input-x" type="time" id="OpenTime" name="OpenTime" value="@Ui.Time(f.OpenTime)" required /></div>
+                <div class="col-md-4"><label class="form-label-x" for="CloseTime">Closes</label><input class="input-x" type="time" id="CloseTime" name="CloseTime" value="@Ui.Time(f.CloseTime)" required /></div>
+                <div class="col-md-4">
+                    <label class="form-label-x" for="SlotMinutes">Slot length</label>
+                    <select class="select-x" id="SlotMinutes" name="SlotMinutes">
+                        @foreach (var m in new[] { 30, 45, 60, 90, 120 }) { @Ui.Opt(m, $"{m} min", m == f.SlotMinutes) }
+                    </select>
+                </div>
+            </div>
+
+            <h2 class="section-title">Reservation type</h2>
+            <div class="small-2 text-muted-2 mb-3">Exclusive: one booking per slot (courts, fields). Shared: several people per slot (e.g. gym).</div>
+            <div class="seg mb-3">
+                <input type="radio" id="rt-ex" name="IsShared" value="false" checked="@(!f.IsShared)" /><label for="rt-ex">Exclusive</label>
+                <input type="radio" id="rt-sh" name="IsShared" value="true" checked="@f.IsShared" /><label for="rt-sh">Shared (capacity)</label>
+            </div>
+            <div class="mb-4" data-show-when="IsShared=true" style="max-width:260px">
+                <label class="form-label-x" for="Capacity">Capacity per slot</label>
+                <input class="input-x" type="number" id="Capacity" name="Capacity" value="@f.Capacity" min="2" max="500" />
+            </div>
+
+            <h2 class="section-title">Status</h2>
+            <div class="small-2 text-muted-2 mb-3">Facilities under maintenance are listed but can't be booked. Setting a facility to maintenance <b>cancels all upcoming reservations and activities there</b> and notifies the students.</div>
+            <div class="seg mb-2">
+                <input type="radio" id="st-a" name="AvailabilityStatus" value="Active" checked="@(f.AvailabilityStatus == FacilityStatus.Active)" /><label for="st-a">Active</label>
+                <input type="radio" id="st-m" name="AvailabilityStatus" value="Maintenance" checked="@(f.AvailabilityStatus == FacilityStatus.Maintenance)" /><label for="st-m">Maintenance</label>
+            </div>
+
+            <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+                <a class="btn-x btn-outline-x" asp-action="Facilities">Cancel</a>
+                @if (Model.IsEdit)
+                {
+                    <button class="btn-x btn-dark-x" type="submit"><i class="bi bi-check-lg"></i> Save changes</button>
+                }
+                else
+                {
+                    <button class="btn-x btn-dark-x" type="submit"><i class="bi bi-plus-lg"></i> Add facility</button>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4 d-flex flex-column gap-3">
+        <div class="card-x card-pad">
+            <h2 class="section-title mb-3">Preview</h2>
+            <div class="small-2 text-muted-2 mb-2">How students will see it</div>
+            <div class="fac-item active mb-0">
+                <span class="fac-icon" style="background:var(--lime);color:var(--navy)"><i class="bi bi-geo-alt" id="pvIcon"></i></span>
+                <div class="flex-grow-1 min-w-0">
+                    <div class="fw-bold small" id="pvName">@(string.IsNullOrWhiteSpace(f.FacilityName) ? "New facility" : f.FacilityName)</div>
+                    <div class="small-2 text-muted-2" id="pvDesc">@(string.IsNullOrWhiteSpace(f.Description) ? "Short description" : f.Description)</div>
+                </div>
+                <i class="bi bi-chevron-right small"></i>
+            </div>
+            <div class="small-2 text-muted-2 mt-3" id="pvHours"></div>
+        </div>
+        
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    const f = document.getElementById("addFacilityForm");
+    const $ = id => document.getElementById(id);
+    const upd = () => {
+        $("pvName").textContent = $("FacilityName").value.trim() || "New facility";
+        $("pvDesc").textContent = $("Description").value.trim() || "Short description";
+        const shared = f.querySelector('input[name="IsShared"]:checked')?.value === "true";
+        $("pvIcon").className = "bi " + (shared ? "bi-people" : "bi-geo-alt");
+        const cap = shared ? ` · up to ${$("Capacity").value || "?"} people per slot` : "";
+        // same text as the facility list: "Every day", "Mon–Fri", "Mon, Wed, Fri"
+        const boxes = [...f.querySelectorAll('input[name="OpenDays"]')];   // Monday-first order
+        const open = boxes.map(b => b.checked), abbr = i => boxes[i].value.slice(0, 3), parts = [];
+        for (let i = 0; i < 7; i++) {
+            if (!open[i]) continue;
+            let j = i; while (j + 1 < 7 && open[j + 1]) j++;
+            if (j - i >= 2) parts.push(`${abbr(i)}–${abbr(j)}`); else for (let k = i; k <= j; k++) parts.push(abbr(k));
+            i = j;
+        }
+        const dayText = parts.length === 0 ? "No open days" : open.every(x => x) ? "Every day" : parts.join(", ");
+        $("pvHours").textContent = `${dayText} · ${$("OpenTime").value || "--:--"} – ${$("CloseTime").value || "--:--"} · ${$("SlotMinutes").value} min slots${cap}`;
+    };
+    // quick-select links: Weekdays / Every day (values are .NET day numbers, 0 = Sunday)
+    const names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    f.querySelectorAll("[data-days]").forEach(a => a.addEventListener("click", e => {
+        e.preventDefault();
+        const pick = a.dataset.days.split(",").map(n => names[+n]);
+        f.querySelectorAll('input[name="OpenDays"]').forEach(cb => cb.checked = pick.includes(cb.value));
+        upd();
+    }));
+    f.addEventListener("input", upd);
+    f.addEventListener("change", upd);
+    upd();
+})();
+</script>
+}

@@ -1,0 +1,87 @@
+@model ExplorePage
+@{
+    ViewData["Title"] = "Explore";
+    var f = Model.Filter;
+    var selectedNames = Model.Sports.Where(s => f.Sports.Contains(s.SportTypeId)).Select(s => s.SportName).ToList();
+    string sportSummary = selectedNames.Count == 0 ? "All sports" : selectedNames.Count <= 2 ? string.Join(", ", selectedNames) : $"{selectedNames.Count} selected";
+}
+@* 04 · Explore Activities  /  04b · Sport filter open *@
+<form method="get" asp-action="Index" id="filterForm">
+    <input type="hidden" name="q" value="@f.Q" />
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">Explore Activities</h1>
+            <div class="page-sub">@(Model.TotalOpen + " open activities on and off campus" + (string.IsNullOrEmpty(f.Q) ? "" : $" · results for “{f.Q}”"))</div>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 justify-content-between mb-3">
+        <div class="multi" data-all-label="All sports" data-submit="true">
+            <button class="btn-x btn-outline-x multi-toggle" type="button"><i class="bi bi-globe2"></i> Sport: <b data-summary>@sportSummary</b> <i class="bi bi-chevron-down"></i></button>
+            <div class="multi-menu" style="min-width:380px">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <b>Select sports</b><a href="#" class="small-2 fw-semibold" data-select-all>Select all</a>
+                </div>
+                <div class="multi-grid">
+                    @foreach (var s in Model.Sports)
+                    {
+                        <label><input type="checkbox" name="sports" value="@s.SportTypeId" data-name="@s.SportName" checked="@f.Sports.Contains(s.SportTypeId)" /> @s.SportName</label>
+                    }
+                </div>
+                <div class="d-flex justify-content-between mt-3">
+                    <button class="btn-x btn-outline-x btn-sm-x" data-clear type="button">Clear</button>
+                    <button class="btn-x btn-dark-x btn-sm-x" data-done type="submit">Show results</button>
+                </div>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <select name="date" class="select-x w-auto" onchange="this.form.submit()" aria-label="Date">
+                @Ui.Opt("any", "Any date", f.Date == "any")
+                @Ui.Opt("today", "Today", f.Date == "today")
+                @Ui.Opt("tomorrow", "Tomorrow", f.Date == "tomorrow")
+                @Ui.Opt("week", "Next 7 days", f.Date == "week")
+                @Ui.Opt("weekend", "This weekend", f.Date == "weekend")
+            </select>
+            <select name="time" class="select-x w-auto" onchange="this.form.submit()" aria-label="Time">
+                @Ui.Opt("any", "Any time", f.Time == "any")
+                @Ui.Opt("morning", "Morning (before 12)", f.Time == "morning")
+                @Ui.Opt("afternoon", "Afternoon (12–17)", f.Time == "afternoon")
+                @Ui.Opt("evening", "Evening (after 17)", f.Time == "evening")
+            </select>
+            <select name="facilityId" class="select-x w-auto" onchange="this.form.submit()" aria-label="Location">
+                <option value="">Location</option>
+                @foreach (var fac in Model.Facilities)
+                {
+                    @:@Ui.Opt(fac.FacilityId, fac.FacilityName, f.FacilityId == fac.FacilityId)
+                }
+                @Ui.Opt(-1, "Off campus", f.FacilityId == -1)
+            </select>
+            <select name="skill" class="select-x w-auto" onchange="this.form.submit()" aria-label="Skill level">
+                <option value="">Skill level</option>
+                @foreach (var lvl in new[] { SkillLevel.Beginner, SkillLevel.Intermediate, SkillLevel.Advanced })
+                {
+                    @:@Ui.Opt(lvl, lvl.ToString(), f.Skill == lvl)
+                }
+            </select>
+        </div>
+    </div>
+</form>
+
+@if (Model.Cards.Count == 0)
+{
+    <div class="card-x card-pad text-center py-5">
+        <div class="fac-icon mx-auto mb-3" style="background:var(--bg)"><i class="bi bi-search"></i></div>
+        <h5 class="fw-bold">No activities match your filters</h5>
+        <p class="text-muted-2">Try other filters, or organize one yourself.</p>
+        <div class="d-flex gap-2 justify-content-center">
+            <a class="btn-x btn-outline-x" asp-action="Index">Clear filters</a>
+            <a class="btn-x btn-dark-x" asp-action="Create"><i class="bi bi-plus-lg"></i> Create Activity</a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="grid-cards">
+        @foreach (var c in Model.Cards) { <partial name="_ActivityCard" model="c" /> }
+    </div>
+}

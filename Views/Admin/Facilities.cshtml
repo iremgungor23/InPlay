@@ -1,0 +1,84 @@
+@model AdminFacilitiesPage
+@{
+    ViewData["Title"] = "Facilities Management";
+    string SportName(int? id) => id == null ? "—" : Model.Sports.FirstOrDefault(s => s.SportTypeId == id)?.SportName ?? "—";
+}
+@* 12 · Admin – Facilities  /  12b · Delete Facility (confirm) *@
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Facilities Management</h1>
+        <div class="page-sub">Add, update or remove campus sports facilities.</div>
+    </div>
+    <a class="btn-x btn-dark-x" asp-action="AddFacility"><i class="bi bi-plus-lg"></i> Add facility</a>
+</div>
+
+<div class="row g-3 mb-4">
+    @foreach (var (icon, bg, color, value, label) in new[] {
+        ("bi-geo-alt", "var(--blue-soft)", "var(--blue)", Model.FacilityCount, "Facilities"),
+        ("bi-calendar3", "var(--lime-soft)", "#4E6B00", Model.ReservationsThisWeek, "Reservations this week"),
+        ("bi-arrow-left-right", "var(--orange-soft)", "var(--orange)", Model.WeeklyTrainings, "Weekly club trainings"),
+        ("bi-shield", "var(--red-soft)", "var(--red)", Model.PendingRequests, "Pending rep. requests") })
+    {
+        <div class="col-6 col-xl-3">
+            <div class="card-x card-pad d-flex align-items-center gap-3">
+                <span class="fac-icon" style="background:@bg;color:@color"><i class="bi @icon"></i></span>
+                <div><div class="fs-4 fw-bold lh-1">@value</div><div class="small-2 text-muted-2">@label</div></div>
+            </div>
+        </div>
+    }
+</div>
+
+<div class="row g-4">
+    <div class="col-12">
+        <div class="card-x">
+            <div class="table-wrap">
+                <table class="table-x">
+                    <thead><tr><th>Facility</th><th>Sport</th><th>Opening hours</th><th>Status</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var f in Model.Facilities)
+                    {
+                        var key = Ui.SportKey(SportName(f.SportTypeId));
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="fac-icon sp-@key" style="width:34px;height:34px;font-size:15px"><i class="bi @(f.IsShared ? "bi-people" : "bi-geo-alt")"></i></span>
+                                    <div><div class="fw-semibold">@f.FacilityName</div>@if (f.IsShared) { <div class="small-2" style="color:var(--green)">Shared · capacity @f.Capacity</div> }</div>
+                                </div>
+                            </td>
+                            <td><span class="chip sp-@key">@SportName(f.SportTypeId)</span></td>
+                            <td class="text-muted-2"><div>@Ui.Time(f.OpenTime)–@Ui.Time(f.CloseTime)</div><div class="small-2">@f.OpenDaysLabel</div></td>
+                            <td>@if (f.AvailabilityStatus == FacilityStatus.Active) { <span class="tag tag-green">Active</span> } else { <span class="tag tag-orange">Maintenance</span> }</td>
+                            <td class="text-end text-nowrap">
+                                <a class="icon-btn d-inline-grid" style="width:34px;height:34px" asp-action="EditFacility" asp-route-id="@f.FacilityId" title="Edit"><i class="bi bi-pencil"></i></a>
+                                <a class="icon-btn d-inline-grid text-danger" style="width:34px;height:34px" asp-action="Facilities" asp-route-delete="@f.FacilityId" title="Delete"><i class="bi bi-trash"></i></a>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+@if (Model.DeleteCandidate != null)
+{
+    <div class="modal fade" id="deleteModal" tabindex="-1" data-autoshow aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" style="max-width:440px">
+            <form class="modal-content p-4" method="post" asp-action="DeleteFacility" asp-route-id="@Model.DeleteCandidate.FacilityId">
+                <div class="d-flex gap-3">
+                    <span class="fac-icon" style="background:var(--red-soft);color:var(--red)"><i class="bi bi-trash"></i></span>
+                    <div>
+                        <h5 class="fw-bold mb-1">Delete @Model.DeleteCandidate.FacilityName?</h5>
+                        <p class="text-muted-2 mb-0">All upcoming reservations and activities at this facility will be cancelled and the students will be notified. Its training schedules, past reservations and the no-show restrictions based on them will also be removed. This action can’t be undone.</p>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-end gap-2 mt-4">
+                    <a class="btn-x btn-outline-x" asp-action="Facilities">Cancel</a>
+                    <button class="btn-x btn-danger-x">Delete facility</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}

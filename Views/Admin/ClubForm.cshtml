@@ -1,0 +1,104 @@
+@model ClubFormPage
+@{
+    var f = Model.Form;
+    var title = Model.IsEdit ? "Edit club / team" : "Add club / team";
+    ViewData["Title"] = title;
+}
+@* Admin – Add Club / Edit Club (separate pages, same form) *@
+<div class="breadcrumb-lite"><a asp-action="Clubs">Clubs &amp; Teams</a> <i class="bi bi-chevron-right mx-1 small"></i> <b>@(Model.IsEdit ? f.ClubName : title)</b></div>
+<div class="mb-4">
+    <h1 class="page-title">@title</h1>
+    <div class="page-sub">@(Model.IsEdit ? "Renaming a club updates it everywhere: trainings, representatives and club activities." : "Add a university club or team, e.g. a women's flag football team.")</div>
+</div>
+
+<form method="post" asp-action="@(Model.IsEdit ? "EditClub" : "AddClub")" asp-route-id="@(Model.IsEdit ? f.ClubId.ToString() : "")" class="row g-4" id="clubForm">
+    <div class="col-xl-8">
+        <div class="card-x p-4">
+            @if (!string.IsNullOrEmpty(Model.Error))
+            {
+                <div class="alert-x err mb-4"><i class="bi bi-exclamation-circle"></i><div><b>@(Model.IsEdit ? "Changes weren't saved" : "Club wasn't added")</b><br />@Model.Error</div></div>
+            }
+
+            <h2 class="section-title">Basic information</h2>
+            <div class="small-2 text-muted-2 mb-3">Students see this name when they apply as a representative or join a club activity.</div>
+            <div class="row g-3 mb-4">
+                <div class="col-md-7">
+                    <label class="form-label-x" for="ClubName">Club / team name</label>
+                    <input class="input-x" id="ClubName" name="ClubName" value="@f.ClubName" maxlength="100" placeholder="e.g. Flag Football Team" required />
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label-x" for="SportTypeId">Sport</label>
+                    <select class="select-x" id="SportTypeId" name="SportTypeId">
+                        @Ui.Opt("", "Not specified", f.SportTypeId == null)
+                        @foreach (var s in Model.Sports) { @Ui.Opt(s.SportTypeId, s.SportName, s.SportTypeId == f.SportTypeId) }
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label class="form-label-x" for="Description">Description (optional)</label>
+                    <input class="input-x" id="Description" name="Description" value="@f.Description" maxlength="300" placeholder="e.g. Competes in the university league" />
+                </div>
+            </div>
+
+            <h2 class="section-title">Category</h2>
+            <div class="small-2 text-muted-2 mb-3">Men's and women's teams of the same sport are separate teams with their own trainings and representatives.</div>
+            <div class="seg mb-4">
+                <input type="radio" id="cat-mixed" name="Category" value="Mixed" checked="@(f.Category == ClubCategory.Mixed)" /><label for="cat-mixed">Mixed / open</label>
+                <input type="radio" id="cat-men" name="Category" value="Men" checked="@(f.Category == ClubCategory.Men)" /><label for="cat-men">Men</label>
+                <input type="radio" id="cat-women" name="Category" value="Women" checked="@(f.Category == ClubCategory.Women)" /><label for="cat-women">Women</label>
+            </div>
+
+            <h2 class="section-title">Status</h2>
+            <div class="small-2 text-muted-2 mb-3">Inactive clubs don't appear in new training schedules, representative applications or "organize as" options. Their history is kept.</div>
+            <div class="seg mb-2">
+                <input type="radio" id="st-a" name="IsActive" value="true" checked="@f.IsActive" /><label for="st-a">Active</label>
+                <input type="radio" id="st-i" name="IsActive" value="false" checked="@(!f.IsActive)" /><label for="st-i">Inactive</label>
+            </div>
+
+            <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+                <a class="btn-x btn-outline-x" asp-action="Clubs">Cancel</a>
+                @if (Model.IsEdit)
+                {
+                    <button class="btn-x btn-dark-x" type="submit"><i class="bi bi-check-lg"></i> Save changes</button>
+                }
+                else
+                {
+                    <button class="btn-x btn-dark-x" type="submit"><i class="bi bi-plus-lg"></i> Add club</button>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4 d-flex flex-column gap-3">
+        <div class="card-x card-pad">
+            <h2 class="section-title mb-3">Preview</h2>
+            <div class="small-2 text-muted-2 mb-2">How the name appears in lists</div>
+            <div class="fac-item active mb-0">
+                <span class="fac-icon" style="background:var(--lime);color:var(--navy)"><i class="bi bi-people"></i></span>
+                <div class="flex-grow-1 min-w-0">
+                    <div class="fw-bold small" id="pvName"></div>
+                    <div class="small-2 text-muted-2" id="pvSport"></div>
+                </div>
+            </div>
+        </div>
+        
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    const f = document.getElementById("clubForm");
+    const $ = id => document.getElementById(id);
+    const upd = () => {
+        const name = $("ClubName").value.trim() || "New club / team";
+        const cat = f.querySelector('input[name="Category"]:checked')?.value;
+        $("pvName").textContent = cat && cat !== "Mixed" ? `${name} · ${cat}` : name;
+        const sport = $("SportTypeId");
+        $("pvSport").textContent = sport.value ? sport.options[sport.selectedIndex].text : "Sport not specified";
+    };
+    f.addEventListener("input", upd);
+    f.addEventListener("change", upd);
+    upd();
+})();
+</script>
+}

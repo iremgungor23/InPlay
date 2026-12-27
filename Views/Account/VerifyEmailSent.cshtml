@@ -1,0 +1,97 @@
+@model EmailSentVm
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Verify your email";
+}
+@* 02b · Email Verification – enter the 6-digit code sent to the university address *@
+<div class="auth-badge"><i class="bi bi-envelope-check"></i></div>
+<h2>Check your inbox</h2>
+<div class="sub">We sent a 6-digit code to <b>@Model.Email</b>. Enter it below to activate your account.</div>
+
+@if (!string.IsNullOrEmpty(Model.Error))
+{
+    <div class="auth-err"><i class="bi bi-exclamation-circle"></i>@Model.Error</div>
+}
+
+<form method="post" asp-action="VerifyCode" id="codeForm">
+    <input type="hidden" name="email" value="@Model.Email" />
+    <input type="hidden" name="code" id="codeValue" />
+    <label class="lbl" for="d0">Verification code</label>
+    <div class="code-boxes mb-3">
+        @for (int i = 0; i < 6; i++)
+        {
+            <input id="d@(i)" class="code-box @(Model.Error != null ? "err" : "")" inputmode="numeric" autocomplete="@(i == 0 ? "one-time-code" : "off")" maxlength="6" aria-label="Digit @(i + 1)" />
+        }
+    </div>
+    @* countdown: seconds come from the server (users.verification_code_expires_at), the script ticks them down *@
+    <div class="code-timer mb-3" id="codeTimer" data-seconds="@Model.CodeSecondsLeft">
+        <i class="bi bi-clock"></i> <span id="codeTimerText">Code expires in <b>--:--</b></span>
+    </div>
+    <button class="btn-auth" type="submit" id="verifyBtn">Verify <i class="bi bi-arrow-right"></i></button>
+</form>
+
+<div class="auth-foot mt-3">
+    Didn't get it?
+    <form method="post" asp-action="ResendVerification" class="d-inline">
+        <input type="hidden" name="email" value="@Model.Email" />
+        <button class="btn btn-link p-0 a-link-purple align-baseline" type="submit" id="resendBtn" data-seconds="@Model.ResendSecondsLeft">Send a new code</button>
+    </form>
+</div>
+
+@if (Model.DevLink != null)
+{
+    <div class="dev-box"><b>Development mode:</b> no e-mail server is set up, so the code is shown here: <b style="letter-spacing:3px;white-space:nowrap;word-break:normal">@Model.DevLink</b></div>
+}
+<div class="auth-divider"></div>
+<div class="auth-foot"><a class="a-link-purple" asp-action="Login"><i class="bi bi-arrow-left"></i> Back to log in</a></div>
+
+@section Scripts {
+<script>
+// 6 boxes: typing moves to the next box, Backspace goes back, pasting "123456" fills all boxes
+(function () {
+    const boxes = [...document.querySelectorAll(".code-box")];
+    const hidden = document.getElementById("codeValue");
+    const sync = () => hidden.value = boxes.map(b => b.value).join("");
+    const fill = (start, digits) => {
+        digits.split("").slice(0, 6 - start).forEach((d, k) => boxes[start + k].value = d);
+        boxes[Math.min(start + digits.length, 5)].focus();
+        sync();
+    };
+    boxes.forEach((b, i) => {
+        b.addEventListener("input", () => {
+            const digits = b.value.replace(/\D/g, "");
+            b.value = "";
+            if (digits) fill(i, digits); else sync();
+        });
+        b.addEventListener("keydown", e => {
+            if (e.key === "Backspace" && !b.value && i > 0) { boxes[i - 1].value = ""; boxes[i - 1].focus(); sync(); e.preventDefault(); }
+        });
+    });
+    document.getElementById("codeForm").addEventListener("submit", e => {
+        sync();
+        if (hidden.value.length !== 6) { e.preventDefault(); boxes.find(b => !b.value)?.focus(); }
+    });
+    boxes[0].focus();
+
+    // ---- countdowns
+    const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    const timer = document.getElementById("codeTimer"), timerText = document.getElementById("codeTimerText");
+    const verifyBtn = document.getElementById("verifyBtn"), resend = document.getElementById("resendBtn");
+    let codeLeft = +timer.dataset.seconds, resendLeft = +resend.dataset.seconds;
+    const tick = () => {
+        if (codeLeft > 0) {
+            timerText.innerHTML = `Code expires in <b>${mmss(codeLeft)}</b>`;
+            timer.classList.toggle("soon", codeLeft <= 60);            // last minute → orange
+        } else {
+            timerText.innerHTML = "This code has expired. Send a new code.";
+            timer.classList.add("expired");
+            verifyBtn.disabled = true;
+        }
+        resend.disabled = resendLeft > 0;
+        resend.textContent = resendLeft > 0 ? `Send a new code (${mmss(resendLeft)})` : "Send a new code";
+        codeLeft = Math.max(0, codeLeft - 1); resendLeft = Math.max(0, resendLeft - 1);
+    };
+    tick(); setInterval(tick, 1000);
+})();
+</script>
+}

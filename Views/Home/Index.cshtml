@@ -1,0 +1,65 @@
+@model HomePage
+@{
+    ViewData["Title"] = "Home";
+}
+@* 03 · Home *@
+<div class="mb-4">
+    <h1 class="page-title">@Ui.Greeting(), @Model.FirstName</h1>
+    <div class="page-sub">You have @Model.ActivitiesThisWeek @(Model.ActivitiesThisWeek == 1 ? "activity" : "activities") this week and @Model.PendingRequests pending @(Model.PendingRequests == 1 ? "request" : "requests").</div>
+</div>
+
+<div class="row g-4">
+    <div class="col-xl-8">
+        <div class="home-head mb-3">
+            <h2 class="section-title"><i class="bi bi-stars me-1" style="color:#6B8E00"></i> Recommended for you</h2>
+        </div>
+        @if (Model.Recommended.Count == 0)
+        {
+            <div class="card-x card-pad text-center">
+                <p class="text-muted-2 mb-3">No recommendations right now. Add favourite sports to your profile or explore all activities.</p>
+                <a class="btn-x btn-dark-x" asp-controller="Activities" asp-action="Index">Explore activities</a>
+            </div>
+        }
+        else
+        {
+            <div class="grid-cards">
+                @foreach (var c in Model.Recommended) { <partial name="_ActivityCard" model="c" /> }
+            </div>
+        }
+    </div>
+    <div class="col-xl-4 d-flex flex-column gap-3">
+        @* title sits above the card, like "Recommended for you", so both columns line up *@
+        <div class="home-head">
+            <h2 class="section-title"><i class="bi bi-calendar-event me-1" style="color:var(--blue)"></i> Upcoming</h2>
+            <span class="tag tag-lime">@Model.ActivitiesThisWeek this week</span>
+        </div>
+        <div class="card-x card-pad">
+            @if (Model.Upcoming.Count == 0)
+            {
+                <p class="text-muted-2 small-2 mb-0">Nothing planned yet. Join an activity or book a facility.</p>
+            }
+            @foreach (var (u, i) in Model.Upcoming.Select((x, idx) => (x, idx)))
+            {
+                <a href="@u.Link" class="d-flex gap-3 align-items-center py-2">
+                    <div class="text-center rounded-3 flex-none" style="width:48px;padding:6px 0;@(i == 0 ? "background:var(--navy);color:#fff" : "background:var(--bg)")">
+                        <div style="font-size:10px;font-weight:700;@(i == 0 ? "color:var(--lime)" : "")">@u.When.ToString("ddd", Ui.En).ToUpper()</div>
+                        <div class="fw-bold fs-5 lh-1">@u.When.Day</div>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="fw-bold">@u.Title</div>
+                        <div class="meta"><i class="bi bi-clock"></i>@u.Sub</div>
+                        <span class="tag @u.TagCss mt-1">@u.Tag</span>
+                    </div>
+                </a>
+            }
+        </div>
+        @if (Model.ToRate != null)
+        {
+            <div class="card-dark">
+                <div class="fw-bold mb-2"><i class="bi bi-star me-2" style="color:var(--lime)"></i>Rate your teammates</div>
+                <div class="small-2" style="color:#C9D4DF">"@Model.ToRate.Title" finished @Ui.Ago(Model.ToRate.EndsAt.ToUniversalTime()).ToLower(). Rate @Model.ToRateCount @(Model.ToRateCount == 1 ? "player" : "players") and earn <b style="color:var(--lime)">+@XpRules.RateTeammates XP</b>.</div>
+                <a class="btn-x btn-lime btn-sm-x mt-3" asp-controller="MyActivities" asp-action="Index" asp-route-tab="completed" asp-route-rate="@Model.ToRate.ActivityId">Rate now</a>
+            </div>
+        }
+    </div>
+</div>

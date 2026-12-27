@@ -1,0 +1,61 @@
+@model EditProfileVm
+@{
+    ViewData["Title"] = "Edit Profile";
+}
+@* 10b · Profile – Edit Profile *@
+<div class="breadcrumb-lite"><a asp-action="Index">Profile</a> <i class="bi bi-chevron-right mx-1 small"></i> <b>Edit Profile</b></div>
+<div class="mb-4">
+    <h1 class="page-title">Edit Profile</h1>
+    <div class="page-sub">Update your personal information, sports preferences and password.</div>
+</div>
+
+<div class="row g-4">
+    <div class="col-xl-7">
+        <form method="post" asp-action="Edit" class="card-x p-4">
+            <h2 class="section-title">Personal information</h2>
+            <div class="small-2 text-muted-2 mb-3">This is how other students see you on InPlay.</div>
+            @if (!string.IsNullOrEmpty(Model.ProfileError)) { <div class="alert-x err mb-3"><i class="bi bi-exclamation-circle"></i>@Model.ProfileError</div> }
+            <div class="row g-3">
+                <div class="col-md-6"><label class="form-label-x" for="FirstName">First name</label><input class="input-x" id="FirstName" name="FirstName" value="@Model.FirstName" maxlength="60" required /></div>
+                <div class="col-md-6"><label class="form-label-x" for="LastName">Last name</label><input class="input-x" id="LastName" name="LastName" value="@Model.LastName" maxlength="60" required /></div>
+                <div class="col-12">
+                    <label class="form-label-x">University email <span class="tag tag-green ms-1">Verified</span></label>
+                    <input class="input-x" value="@Model.Email" readonly />
+                    <div class="help-text">Your university email can’t be changed.</div>
+                </div>
+                <div class="col-12 multi" data-empty-label="Choose sports" data-names="true">
+                    <label class="form-label-x">Favourite sports</label>
+                    <button class="input-x text-start d-flex align-items-center gap-2 multi-toggle" type="button">
+                        <span data-summary class="flex-grow-1"></span><span class="small-2 text-muted-2" data-count></span><i class="bi bi-chevron-down"></i>
+                    </button>
+                    <div class="multi-menu">
+                        <div class="multi-grid">
+                            @foreach (var s in Model.Sports)
+                            {
+                                <label><input type="checkbox" name="SportTypeIds" value="@s.SportTypeId" data-name="@s.SportName" checked="@Model.SportTypeIds.Contains(s.SportTypeId)" /> @s.SportName</label>
+                            }
+                        </div>
+                        <div class="d-flex justify-content-end mt-2"><button class="btn-x btn-sm-x btn-dark-x" data-done type="button">Done</button></div>
+                    </div>
+                    <div class="help-text">Used to recommend activities to you.</div>
+                </div>
+            </div>
+            <div class="d-flex justify-content-end gap-2 mt-4">
+                <a class="btn-x btn-outline-x" asp-action="Index">Cancel</a>
+                <button class="btn-x btn-dark-x">Save changes</button>
+            </div>
+        </form>
+    </div>
+    <div class="col-xl-5">
+        <form method="post" asp-action="ChangePassword" class="card-x p-4">
+            <h2 class="section-title">Change password</h2>
+            <div class="small-2 text-muted-2 mb-3">Use at least 8 characters with a number.</div>
+            @if (!string.IsNullOrEmpty(Model.PasswordError)) { <div class="alert-x err mb-3"><i class="bi bi-exclamation-circle"></i>@Model.PasswordError</div> }
+            <div class="mb-3"><label class="form-label-x" for="CurrentPassword">Current password</label><div class="pw-wrap"><input class="input-x" type="password" id="CurrentPassword" name="CurrentPassword" required autocomplete="current-password" /><button type="button" class="pw-toggle" data-toggle-password aria-label="Show password"><i class="bi bi-eye"></i></button></div></div>
+            <div class="mb-3"><label class="form-label-x" for="NewPassword">New password</label><div class="pw-wrap"><input class="input-x" type="password" id="NewPassword" name="NewPassword" minlength="8" required autocomplete="new-password" /><button type="button" class="pw-toggle" data-toggle-password aria-label="Show password"><i class="bi bi-eye"></i></button></div><div class="ok-text">✓ At least 8 characters with a number</div></div>
+            <div class="mb-3"><label class="form-label-x" for="ConfirmPassword">Confirm new password</label><div class="pw-wrap"><input class="input-x" type="password" id="ConfirmPassword" name="ConfirmPassword" required autocomplete="new-password" /><button type="button" class="pw-toggle" data-toggle-password aria-label="Show password"><i class="bi bi-eye"></i></button></div></div>
+            <button class="btn-x btn-outline-x btn-block">Update password</button>
+        </form>
+        <div class="small-2 text-muted-2 mt-3"><i class="bi bi-shield-lock me-1"></i>How your data is used: <a class="a-link-purple" asp-controller="Account" asp-action="Privacy">Privacy Notice</a></div>
+    </div>
+</div>

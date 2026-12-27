@@ -1,0 +1,76 @@
+@model AdminRepRequestsPage
+@{
+    ViewData["Title"] = "Rep. Requests";
+    string T(string t) => Model.Tab == t ? "active" : "";
+}
+@* 14 · Admin – Club Representative Requests *@
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Club Representative Requests</h1>
+        <div class="page-sub">Approved representatives can create activities on behalf of their club without extra approval.</div>
+    </div>
+    <nav class="seg">
+        <a class="@T("pending")" asp-route-tab="pending">Pending (@Model.PendingCount)</a>
+        <a class="@T("approved")" asp-route-tab="approved">Approved</a>
+        <a class="@T("rejected")" asp-route-tab="rejected">Rejected</a>
+        <a class="@T("all")" asp-route-tab="all">All</a>
+    </nav>
+</div>
+
+<div class="card-x">
+    <div class="table-wrap">
+        <table class="table-x">
+            <thead><tr><th>Student</th><th>Club / team</th><th>Role</th><th>Applied</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            @if (Model.Rows.Count == 0) { <tr><td colspan="6" class="text-center text-muted-2 py-4">No requests here.</td></tr> }
+            @foreach (var r in Model.Rows)
+            {
+                var (txt, css) = r.Auth.AuthorizationStatus switch
+                {
+                    AuthorizationStatus.Approved => ("Approved", "tag-green"),
+                    AuthorizationStatus.Rejected => ("Rejected", "tag-red"),
+                    AuthorizationStatus.Revoked => ("Revoked", "tag-grey"),
+                    _ => ("Pending", "tag-orange")
+                };
+                <tr>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="avatar @Ui.AvatarClass(r.User.UserId)">@Ui.Initials(r.User.FullName)</span>
+                            <div><div class="fw-semibold">@r.User.FullName</div><div class="small-2 text-muted-2">@r.User.Email</div></div>
+                        </div>
+                    </td>
+                    <td class="fw-semibold">@r.Club</td>
+                    <td class="text-muted-2">@r.Auth.ClubRole</td>
+                    <td class="text-muted-2">@r.Auth.RequestedAt.ToLocalTime().ToString("d MMM yyyy", Ui.En)</td>
+                    <td><span class="tag @css">@txt</span></td>
+                    <td class="text-end text-nowrap">
+                        @if (r.Auth.AuthorizationStatus == AuthorizationStatus.Pending)
+                        {
+                            <form method="post" asp-action="ReviewRep" class="d-inline">
+                                <input type="hidden" name="id" value="@r.Auth.AuthorizationId" /><input type="hidden" name="approve" value="false" /><input type="hidden" name="tab" value="@Model.Tab" />
+                                <button class="btn-x btn-sm-x btn-danger-soft" data-confirm="Reject @r.User.FullName's request?" data-confirm-text="@r.Club · @r.Auth.ClubRole" data-confirm-btn="Reject"><i class="bi bi-x-lg"></i> Reject</button>
+                            </form>
+                            <form method="post" asp-action="ReviewRep" class="d-inline">
+                                <input type="hidden" name="id" value="@r.Auth.AuthorizationId" /><input type="hidden" name="approve" value="true" /><input type="hidden" name="tab" value="@Model.Tab" />
+                                <button class="btn-x btn-sm-x btn-success-soft"><i class="bi bi-check-lg"></i> Approve</button>
+                            </form>
+                        }
+                        else if (r.Auth.AuthorizationStatus == AuthorizationStatus.Approved)
+                        {
+                            <form method="post" asp-action="RevokeRep" class="d-inline">
+                                <input type="hidden" name="id" value="@r.Auth.AuthorizationId" /><input type="hidden" name="tab" value="@Model.Tab" />
+                                <button class="btn-x btn-sm-x btn-danger-soft" data-confirm="Revoke @r.User.FullName's permission?" data-confirm-text="@r.Club · @r.Auth.ClubRole. They will no longer be able to create activities on behalf of this club." data-confirm-btn="Revoke"><i class="bi bi-slash-circle"></i> Revoke</button>
+                            </form>
+                        }
+                        else { <span class="text-muted-2">—</span> }
+                    </td>
+                </tr>
+                @if (!string.IsNullOrEmpty(r.Auth.Note))
+                {
+                    <tr><td colspan="6" class="pt-0"><div class="rounded-3 p-2 px-3 small text-muted-2" style="background:var(--bg)"><i class="bi bi-chat-left-text me-2"></i>Note: "@r.Auth.Note"</div></td></tr>
+                }
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

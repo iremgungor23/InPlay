@@ -1,0 +1,70 @@
+@model ActivityCardVm
+@{
+    var a = Model.Activity;
+    var key = Ui.SportKey(Model.SportName);
+    var pct = a.Capacity == 0 ? 0 : Math.Min(100, Model.Accepted * 100 / a.Capacity);
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+}
+<div class="act-card">
+    <div class="d-flex justify-content-between align-items-center gap-2">
+        <span class="chip sp-@key">@Model.SportName</span>
+        <span class="tag tag-grey">@Ui.Skill(a.SkillLevel)</span>
+    </div>
+    @if (!string.IsNullOrEmpty(Model.Reason))
+    {
+        <div class="reason"><i class="bi bi-stars"></i>@Model.Reason</div>
+    }
+    <a asp-controller="Activities" asp-action="Details" asp-route-id="@a.ActivityId"><h3 class="act-title">@a.Title</h3></a>
+    <div>
+        <div class="meta mb-1"><i class="bi bi-calendar3"></i>@Ui.When(a.ActivityDate, a.StartTime)</div>
+        <div class="meta"><i class="bi bi-geo-alt"></i>@(a.IsOffCampus ? $"Off campus · {a.Location}" : a.Location)</div>
+    </div>
+    <div>
+        <div class="cap-row">
+            <span>@Model.Accepted/@a.Capacity players</span>
+            @if (Model.IsFull) { <span class="text-danger">Full · @Model.Waiting waiting</span> }
+            else { <span class="text-muted-2 fw-normal">@Model.SpotsLeft @(Model.SpotsLeft == 1 ? "spot" : "spots") left</span> }
+        </div>
+        <div class="bar"><span class="bar-@key" style="width:@pct%"></span></div>
+    </div>
+    <div class="host">
+        <span class="avatar sm @Ui.AvatarClass(Model.HostUserId)">@Ui.Initials(Model.HostName)</span>
+        Hosted by <b>@Model.HostName</b>
+    </div>
+    <div class="actions">
+        @switch (Model.State)
+        {
+            case UserActivityState.Organizer:
+                <a class="btn-x btn-outline-x btn-block" asp-controller="MyActivities" asp-action="Index" asp-route-activityId="@a.ActivityId"><i class="bi bi-gear"></i> Manage</a>
+                break;
+            case UserActivityState.Accepted:
+                <a class="btn-x btn-success-soft btn-block" asp-controller="Activities" asp-action="Details" asp-route-id="@a.ActivityId"><i class="bi bi-check2"></i> You're in</a>
+                break;
+            case UserActivityState.Pending:
+                <form method="post" asp-controller="Activities" asp-action="CancelRequest" asp-route-id="@a.ActivityId">
+                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                    <button class="btn-x btn-outline-x btn-block"><i class="bi bi-hourglass-split"></i> Request sent · Cancel</button>
+                </form>
+                break;
+            case UserActivityState.Waiting:
+                <a class="btn-x btn-outline-x btn-block" asp-controller="Activities" asp-action="Details" asp-route-id="@a.ActivityId"><i class="bi bi-hourglass-split"></i> #@Model.WaitingPosition on waiting list</a>
+                break;
+            default:
+                if (Model.IsFull)
+                {
+                    <form method="post" asp-controller="Activities" asp-action="JoinWaitingList" asp-route-id="@a.ActivityId">
+                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                        <button class="btn-x btn-outline-x btn-block"><i class="bi bi-hourglass"></i> Join Waiting List</button>
+                    </form>
+                }
+                else
+                {
+                    <form method="post" asp-controller="Activities" asp-action="Join" asp-route-id="@a.ActivityId">
+                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                        <button class="btn-x btn-dark-x btn-block">Request to Join</button>
+                    </form>
+                }
+                break;
+        }
+    </div>
+</div>

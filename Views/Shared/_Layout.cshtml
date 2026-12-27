@@ -1,0 +1,142 @@
+@inject NotificationService Notifications
+@inject ParticipationService Participation
+@inject PolicyService Policy
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    var isAdmin = User.IsAdmin();
+    var userId = User.GetUserId();
+    var name = User.Identity?.Name ?? "";
+    var email = User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value;
+    var notifs = Notifications.GetUserNotifications(userId, 12);
+    var unread = Notifications.UnreadCount(userId);
+    var pendingForMe = isAdmin ? 0 : Participation.PendingRequestsForOrganizer(userId);
+    var restrictedUntil = isAdmin ? null : Policy.RestrictedUntil(userId);
+    string Active(string c, string? a = null) => controller == c && (a == null || action == a) ? "active" : "";
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] · InPlay</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
+</head>
+<body>
+<div class="app">
+    <aside class="sidebar">
+        <a class="brand" asp-controller="Home" asp-action="Index">
+            <span class="brand-mark"><i class="bi bi-lightning-charge-fill"></i></span> InPlay
+        </a>
+        @if (isAdmin)
+        {
+            <div class="nav-section">Admin panel</div>
+            <a class="side-link @(controller == "Admin" && (action == "Facilities" || action == "AddFacility" || action == "EditFacility") ? "active" : "")" asp-controller="Admin" asp-action="Facilities"><i class="bi bi-grid"></i> Facilities Mgmt</a>
+            <a class="side-link @(controller == "Admin" && (action == "TrainingSchedules" || action == "NewTraining" || action == "EditTraining") ? "active" : "")" asp-controller="Admin" asp-action="TrainingSchedules"><i class="bi bi-arrow-left-right"></i> Training Schedules</a>
+            <a class="side-link @(controller == "Admin" && (action == "Clubs" || action == "AddClub" || action == "EditClub") ? "active" : "")" asp-controller="Admin" asp-action="Clubs"><i class="bi bi-people"></i> Clubs &amp; Teams</a>
+            <a class="side-link @Active("Admin", "Reservations")" asp-controller="Admin" asp-action="Reservations"><i class="bi bi-calendar3"></i> Reservations</a>
+            <a class="side-link @Active("Admin", "RepRequests")" asp-controller="Admin" asp-action="RepRequests"><i class="bi bi-shield"></i> Rep. Requests</a>
+            <a class="side-link @Active("Admin", "Attendance")" asp-controller="Admin" asp-action="Attendance"><i class="bi bi-person-x"></i> Attendance</a>
+            <a class="side-link @Active("Leaderboard")" asp-controller="Leaderboard" asp-action="Index"><i class="bi bi-trophy"></i> Leaderboard</a>
+        }
+        else
+        {
+            <a class="side-link @Active("Home")" asp-controller="Home" asp-action="Index"><i class="bi bi-house"></i> Home</a>
+                <a class="side-link @(controller == "Activities" && action != "Create" && action != "Edit" ? "active" : "")" asp-controller="Activities" asp-action="Index"><i class="bi bi-compass"></i> Explore</a>
+                <a class="side-link @(controller == "MyActivities" || (controller == "Activities" && action == "Edit") ? "active" : "")" asp-controller="MyActivities" asp-action="Index">
+                    <i class="bi bi-calendar3"></i> My Activities
+                @if (pendingForMe > 0) { <span class="count">@pendingForMe</span> }</a>
+            <a class="side-link @Active("Activities", "Create")" asp-controller="Activities" asp-action="Create"><i class="bi bi-plus-lg"></i> Create Activity</a>
+            <a class="side-link @Active("Facilities")" asp-controller="Facilities" asp-action="Index"><i class="bi bi-geo-alt"></i> Facilities</a>
+            <a class="side-link @Active("Leaderboard")" asp-controller="Leaderboard" asp-action="Index"><i class="bi bi-trophy"></i> Leaderboard</a>
+            <a class="side-link @Active("Profile")" asp-controller="Profile" asp-action="Index"><i class="bi bi-person"></i> Profile</a>
+        }
+    </aside>
+
+    <div class="main">
+        <header class="topbar">
+            <button class="icon-btn menu-toggle" type="button" data-toggle-sidebar aria-label="Menu"><i class="bi bi-list"></i></button>
+            @if (!isAdmin)
+            {
+                <form class="search" method="get" asp-controller="Activities" asp-action="Index" role="search">
+                    <i class="bi bi-search"></i>
+                    <input name="q" placeholder="Search activities, sports, facilities…" value="@(controller == "Activities" ? Context.Request.Query["q"].ToString() : "")" />
+                </form>
+            }
+            <div class="ms-auto d-flex align-items-center gap-3">
+                <div class="dropdown">
+                    <button class="icon-btn" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-label="Notifications">
+                        <i class="bi bi-bell"></i>@if (unread > 0) { <span class="dot"></span> }
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-end panel notif-panel">
+                        <div class="d-flex justify-content-between align-items-center px-3 py-3 border-bottom">
+                            <div class="fw-bold">Notifications @if (unread > 0) { <span class="tag tag-orange ms-1">@unread new</span> }</div>
+                            @if (unread > 0)
+                            {
+                                <form method="post" asp-controller="Notifications" asp-action="MarkAllRead">
+                                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                    <button class="btn-link-x small-2">Mark all as read</button>
+                                </form>
+                            }
+                        </div>
+                        @if (notifs.Count == 0)
+                        {
+                            <div class="p-4 text-center text-muted-2 small-2">You're all caught up.</div>
+                        }
+                        @foreach (var n in notifs)
+                        {
+                            <a class="notif @(n.IsRead ? "" : "unread")" asp-controller="Notifications" asp-action="Open" asp-route-id="@n.NotificationId">
+                                @if (!n.IsRead) { <span class="dot2"></span> } else { <span style="width:8px"></span> }
+                                <div>
+                                    <div>@n.Message</div>
+                                    <div class="small-2 text-muted-2 mt-1">@Ui.Ago(n.CreatedAt)</div>
+                                </div>
+                            </a>
+                        }
+                    </div>
+                </div>
+                <div class="dropdown">
+                    <button class="user-btn" data-bs-toggle="dropdown">
+                        <span class="avatar @(isAdmin ? "av-navy" : "av-purple")">@Ui.Initials(name)</span>
+                        <span class="name text-start lh-sm">@name
+                            @if (isAdmin && name != "Administrator") { <br /><small class="text-muted-2 fw-normal">Administrator</small> }
+                        </span>
+                        <i class="bi bi-chevron-down small"></i>
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-end panel p-2" style="min-width:240px">
+                        <div class="px-2 py-2 border-bottom mb-2">
+                            <div class="fw-bold">@name</div>
+                            <div class="small-2 text-muted-2">@email</div>
+                        </div>
+                        <form method="post" asp-controller="Account" asp-action="Logout">
+                            <button class="dropdown-item rounded-2 py-2 text-danger fw-semibold"><i class="bi bi-box-arrow-right me-2"></i>Log out</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="content">
+            @if (restrictedUntil != null)
+            {
+                <div class="alert-x err mb-4"><i class="bi bi-person-x"></i><div><b>Your account is restricted until @restrictedUntil.Value.ToString("d MMM yyyy", Ui.En).</b> You were marked as not attended for an activity or a facility booking, so you can't make reservations, create or join activities until then.</div></div>
+            }
+            @RenderBody()
+        </main>
+    </div>
+</div>
+
+<partial name="_Toast" />
+<partial name="_ConfirmModal" />
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,49 @@
+@model RatePanelVm
+@* 11 · Rate Participants (modal) *@
+<div class="modal fade" id="rateModal" tabindex="-1" data-autoshow aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:520px">
+        <form class="modal-content p-4" method="post" asp-controller="MyActivities" asp-action="Rate">
+            <input type="hidden" name="activityId" value="@Model.Activity.ActivityId" />
+            <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div class="d-flex gap-2 align-items-center">
+                    <span class="chip sp-@Ui.SportKey(Model.SportName)">@Model.SportName</span>
+                    <span class="small-2 text-muted-2">Completed · @Model.Activity.ActivityDate.ToString("d MMM", Ui.En)</span>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <h4 class="fw-bold mb-1">Rate your teammates</h4>
+            <p class="text-muted-2 mb-3">How was playing with them in "@Model.Activity.Title"?</p>
+            @foreach (var p in Model.Teammates)
+            {
+                <div class="d-flex align-items-center justify-content-between py-2 border-bottom">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="avatar @Ui.AvatarClass(p.UserId)">@Ui.Initials(p.Name)</span>
+                        <span class="fw-semibold">@p.Name</span>
+                    </div>
+                    @if (Model.Existing.TryGetValue(p.UserId, out var given))
+                    {
+                        <span class="text-warning">@(new string('★', given))<span class="text-muted-2 small-2 ms-1">rated</span></span>
+                    }
+                    else
+                    {
+                        <div class="rate-stars">
+                            @for (int s = 5; s >= 1; s--)
+                            {
+                                <input type="radio" id="r-@p.UserId-@s" name="scores[@p.UserId]" value="@s" />
+                                <label for="r-@p.UserId-@s" title="@s">★</label>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+            <div class="d-flex justify-content-between align-items-center mt-4">
+                <span class="tag tag-lime">+@XpRules.RateTeammates XP for rating everyone</span>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn-x btn-outline-x" data-bs-dismiss="modal">Later</button>
+                    <button class="btn-x btn-dark-x">Submit ratings</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>

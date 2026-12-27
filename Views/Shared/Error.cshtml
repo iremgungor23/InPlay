@@ -1,0 +1,10 @@
+@model string
+@{
+    ViewData["Title"] = "Error";
+    Layout = "_AuthLayout";
+}
+<h2>Something went wrong</h2>
+<div class="sub">The request couldn't be completed. Nothing was saved. Please try again.</div>
+<div class="small-2" style="color:#6B6F9E">Request ID: @Model</div>
+<div class="auth-divider"></div>
+<a class="btn-auth" asp-controller="Home" asp-action="Index">Back to InPlay</a>

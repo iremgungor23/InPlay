@@ -1,0 +1,83 @@
+@model ClubRepApplyVm
+@{
+    ViewData["Title"] = "Club Representative Application";
+}
+@* 10c · Profile – Club Rep. Application *@
+<div class="breadcrumb-lite"><a asp-action="Index">Profile</a> <i class="bi bi-chevron-right mx-1 small"></i> <b>Club Representative Application</b></div>
+<div class="mb-4">
+    <h1 class="page-title">Apply as Club Representative</h1>
+    <div class="page-sub">Approved representatives can create activities on behalf of their club.</div>
+</div>
+
+<div class="row g-4">
+    <div class="col-xl-7">
+        <form method="post" asp-action="ClubRep" class="card-x p-4">
+            <h2 class="section-title">Application details</h2>
+            <div class="small-2 text-muted-2 mb-3">The Sports Office will review your request.</div>
+            @if (!string.IsNullOrEmpty(Model.Error)) { <div class="alert-x err mb-3"><i class="bi bi-exclamation-circle"></i>@Model.Error</div> }
+            @if (Model.Clubs.Count == 0)
+            {
+                <div class="alert-x info">You are already a representative of every club.</div>
+            }
+            else
+            {
+                <div class="mb-3">
+                    <label class="form-label-x" for="ClubId">Club / team</label>
+                    <select class="select-x" id="ClubId" name="ClubId">
+                        @foreach (var c in Model.Clubs) { @Ui.Opt(c.ClubId, c.DisplayName, c.ClubId == Model.ClubId) }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label-x" for="ClubRole">Your role</label>
+                    <select class="select-x" id="ClubRole" name="ClubRole">
+                        @foreach (var r in ClubRepService.AllowedRoles) { @Ui.Opt(r, r, r == Model.ClubRole) }
+                    </select>
+                    <div class="help-text">President, Vice President or Team Captain</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label-x" for="Note">Note to the Sports Office (optional)</label>
+                    <textarea class="textarea-x" id="Note" name="Note" rows="4" maxlength="300" data-counter="noteCount">@Model.Note</textarea>
+                    <div class="d-flex justify-content-between help-text"><span>Max 300 characters</span><span id="noteCount">0/300</span></div>
+                </div>
+                <label class="d-flex gap-2 align-items-start small mb-4">
+                    <input type="checkbox" name="Confirm" value="true" class="mt-1" checked="@Model.Confirm" />
+                    <span>I confirm that I currently hold this role in the club and understand that false applications may be rejected.</span>
+                </label>
+                <div class="d-flex justify-content-end gap-2">
+                    <a class="btn-x btn-outline-x" asp-action="Index">Cancel</a>
+                    <button class="btn-x btn-dark-x">Submit application</button>
+                </div>
+            }
+        </form>
+    </div>
+    <div class="col-xl-5 d-flex flex-column gap-3">
+        <div class="card-x card-pad">
+            <h2 class="section-title mb-3">How it works</h2>
+            @foreach (var (n, t, d) in new[] { (1, "Submit your application", "Choose your club and your role."), (2, "Sports Office reviews it", "Usually within 2–3 working days."), (3, "Start organizing", "Create activities as your club, no extra approval needed.") })
+            {
+                <div class="d-flex gap-3 mb-3">
+                    <span class="avatar sm av-navy">@n</span>
+                    <div><div class="fw-bold small">@t</div><div class="small-2 text-muted-2">@d</div></div>
+                </div>
+            }
+        </div>
+        <div class="card-x card-pad">
+            <h2 class="section-title mb-3">Your applications</h2>
+            @if (Model.Applications.Count == 0) { <p class="small-2 text-muted-2 mb-0">No applications yet.</p> }
+            @foreach (var (a, club) in Model.Applications)
+            {
+                var (txt, css) = a.AuthorizationStatus switch
+                {
+                    AuthorizationStatus.Approved => ("Approved", "tag-green"),
+                    AuthorizationStatus.Rejected => ("Rejected", "tag-red"),
+                    AuthorizationStatus.Revoked => ("Revoked", "tag-grey"),
+                    _ => ("Pending", "tag-orange")
+                };
+                <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                    <div><div class="fw-bold small">@club</div><div class="small-2 text-muted-2">@a.ClubRole · Applied @a.RequestedAt.ToLocalTime().ToString("d MMM yyyy", Ui.En)</div></div>
+                    <span class="tag @css">@txt</span>
+                </div>
+            }
+        </div>
+    </div>
+</div>

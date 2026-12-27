@@ -1,0 +1,16 @@
+@{
+    var type = TempData["ToastType"] as string;
+    var title = TempData["ToastTitle"] as string;
+    var body = TempData["ToastBody"] as string;
+}
+@if (!string.IsNullOrEmpty(title))
+{
+    <div class="toast-x @(type == "error" ? "error" : "")" role="status">
+        <span class="ti"><i class="bi @(type == "error" ? "bi-exclamation-lg" : "bi-check-lg")"></i></span>
+        <div class="flex-grow-1">
+            <div class="fw-bold">@title</div>
+            @if (!string.IsNullOrEmpty(body)) { <small>@body</small> }
+        </div>
+        <button type="button" class="btn p-0 border-0 @(type == "error" ? "" : "text-white")" data-close aria-label="Close"><i class="bi bi-x-lg"></i></button>
+    </div>
+}

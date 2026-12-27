@@ -1,0 +1,59 @@
+@model RegisterVm
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Create account";
+}
+@* 02 · Register *@
+<h2>Create account</h2>
+<div class="sub">Sign up with your @@isik.edu.tr email.</div>
+
+@if (!string.IsNullOrEmpty(Model.Error))
+{
+    <div class="auth-err"><i class="bi bi-exclamation-circle"></i>@Model.Error</div>
+}
+
+<form method="post" asp-action="Register">
+    <div class="row g-3 a-field">
+        <div class="col-sm-6">
+            <label class="lbl" for="FirstName">First name</label>
+            <div class="a-input"><i class="bi bi-person"></i><input asp-for="FirstName" required maxlength="60" /></div>
+        </div>
+        <div class="col-sm-6">
+            <label class="lbl" for="LastName">Last name</label>
+            <div class="a-input"><input asp-for="LastName" required maxlength="60" /></div>
+        </div>
+    </div>
+    <div class="a-field">
+        <label class="lbl" for="EmailLocal">University email</label>
+        <div class="a-input"><i class="bi bi-envelope"></i><input asp-for="EmailLocal" required autocomplete="username" /><span class="suffix">@@isik.edu.tr</span></div>
+    </div>
+    <div class="a-field">
+        <label class="lbl" for="Password">Password</label>
+        <div class="a-input"><i class="bi bi-lock"></i><input asp-for="Password" type="password" minlength="8" pattern="(?=.*\d).{8,}" required autocomplete="new-password" /><button type="button" class="pw-toggle" data-toggle-password aria-label="Show password"><i class="bi bi-eye"></i></button></div>
+        <div class="auth-ok-hint">✓ At least 8 characters with a number</div>
+    </div>
+    <div class="a-field">
+        <label class="lbl" for="ConfirmPassword">Confirm password</label>
+        <div class="a-input"><i class="bi bi-lock"></i><input asp-for="ConfirmPassword" type="password" minlength="8" required autocomplete="new-password" /><button type="button" class="pw-toggle" data-toggle-password aria-label="Show password"><i class="bi bi-eye"></i></button></div>
+    </div>
+    <div class="a-field multi" data-empty-label="Choose sports">
+        <label class="lbl">Favourite sports</label>
+        <a href="#" class="a-input multi-toggle text-decoration-none">
+            <i class="bi bi-globe2"></i><span data-summary class="fw-semibold flex-grow-1" style="color:#14125A">Choose sports</span>
+            <span class="small-2" style="color:#6B6F9E" data-count></span><i class="bi bi-chevron-down"></i>
+        </a>
+        <div class="multi-menu">
+            <div class="multi-grid">
+                @foreach (var s in Model.Sports)
+                {
+                    <label><input type="checkbox" name="SportTypeIds" value="@s.SportTypeId" data-name="@s.SportName" checked="@Model.SportTypeIds.Contains(s.SportTypeId)" /> @s.SportName</label>
+                }
+            </div>
+            <div class="d-flex justify-content-end mt-2"><button class="btn-x btn-sm-x btn-outline-x" data-done>Done</button></div>
+        </div>
+    </div>
+    <button class="btn-auth" type="submit">Create account <i class="bi bi-arrow-right"></i></button>
+    <div class="small-2 text-muted-2 text-center mt-2">By creating an account, you agree that your data is used as described in the <a class="a-link-purple" asp-action="Privacy" target="_blank">Privacy Notice</a>.</div>
+</form>
+<div class="auth-divider"></div>
+<div class="auth-foot">Already have an account? <a class="a-link-purple" asp-action="Login">Log in</a></div>

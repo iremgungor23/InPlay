@@ -1,0 +1,151 @@
+@model AdminReservationsPage
+@inject UserService Users
+@{
+    ViewData["Title"] = "Reservations";
+    var g = Model.Grid;
+    var f = g.Facility;
+    var today = DateOnly.FromDateTime(DateTime.Today);
+    var now = DateTime.Now;
+    string week(DateOnly d) => d.ToString("yyyy-MM-dd");
+    string SportKeyOf(SportsFacility x) => Ui.SportKey(x.SportTypeId == null ? "Other" : Users.GetSportType(x.SportTypeId.Value)?.SportName ?? "Other");
+}
+@* 16 · Admin – Reservations calendar (read-only) *@
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Facility Reservations</h1>
+        <div class="page-sub">See every booking on the facility calendars. Click a booked slot to see who reserved it.</div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-xl-3 col-lg-4">
+        <div class="card-x card-pad">
+            <div class="nav-section px-1" style="color:var(--muted)">Campus facilities</div>
+            @foreach (var x in Model.Facilities)
+            {
+                <a class="fac-item @(x.FacilityId == f.FacilityId ? "active" : "")" asp-action="Reservations" asp-route-facilityId="@x.FacilityId" asp-route-week="@week(g.WeekStart)">
+                    <span class="fac-icon sp-@SportKeyOf(x)"><i class="bi @(x.IsShared ? "bi-people" : "bi-geo-alt")"></i></span>
+                    <div class="flex-grow-1 min-w-0">
+                        <div class="fw-bold small">@x.FacilityName</div>
+                        <div class="small-2 text-muted-2">@(x.AvailabilityStatus == FacilityStatus.Maintenance ? "Under maintenance" : x.Description)</div>
+                    </div>
+                    <i class="bi bi-chevron-right small"></i>
+                </a>
+            }
+        </div>
+    </div>
+
+    <div class="col-xl-6 col-lg-8">
+        <div class="card-x card-pad">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                <div>
+                    <h2 class="section-title">@f.FacilityName</h2>
+                    <div class="small-2 text-muted-2">Open @f.OpenDaysLabel, @Ui.Time(f.OpenTime) – @Ui.Time(f.CloseTime) · @($"{f.SlotMinutes} min slots" + (f.IsShared ? $" · up to {f.Capacity} people per slot" : "")) · @Model.WeekTotal booking(s) this week</div>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <a class="icon-btn" style="width:34px;height:34px" asp-action="Reservations" asp-route-facilityId="@f.FacilityId" asp-route-week="@week(g.WeekStart.AddDays(-7))" aria-label="Previous week"><i class="bi bi-chevron-left"></i></a>
+                    <b class="small text-nowrap">@g.WeekStart.ToString("d MMM", Ui.En) – @g.WeekStart.AddDays(6).ToString("d MMM yyyy", Ui.En)</b>
+                    <a class="icon-btn" style="width:34px;height:34px" asp-action="Reservations" asp-route-facilityId="@f.FacilityId" asp-route-week="@week(g.WeekStart.AddDays(7))" aria-label="Next week"><i class="bi bi-chevron-right"></i></a>
+                </div>
+            </div>
+            <div class="legend mb-3">
+                <span><i style="background:#7FD8A0"></i>Free</span>
+                <span><i style="background:var(--navy)"></i>Reserved</span>
+                <span><i style="background:#8DB0F7"></i>Club training</span>
+                <span><i style="background:#EEF1F4"></i>Past</span>
+                @if (f.OpenDays != SportsFacility.AllDays)
+                {
+                    <span><i class="s-closed" style="background:repeating-linear-gradient(45deg,#EEF1F4,#EEF1F4 3px,#D5DCE3 3px,#D5DCE3 6px)"></i>Closed</span>
+                }
+            </div>
+            @if (f.AvailabilityStatus == FacilityStatus.Maintenance)
+            {
+                <div class="alert-x warn mb-3"><i class="bi bi-tools"></i>This facility is under maintenance.</div>
+            }
+            <div class="table-wrap">
+                <div class="slots" style="min-width:420px">
+                    <div></div>
+                    @foreach (var d in g.Days)
+                    {
+                        <div class="hd @(d == today ? "today" : "")">@d.ToString("ddd d", Ui.En)</div>
+                    }
+                    @foreach (var t in g.Times)
+                    {
+                        <div class="tm">@Ui.Time(t)</div>
+                        foreach (var d in g.Days)
+                        {
+                            var c = g.Cells[(d, t)];
+                            var isSel = Model.SelDate == d && Model.SelTime == t;
+                            if (Model.Counts.TryGetValue((d, t), out var n))
+                            {
+                                var text = f.IsShared ? $"{n}/{f.Capacity}" : "Booked";
+                                <a class="slot s-reserved @(d.ToDateTime(t) <= now ? "is-past" : "") @(isSel ? "selected" : "")" title="@Ui.Time(t)–@Ui.Time(c.End) · @n booking(s)"
+                                   asp-action="Reservations" asp-route-facilityId="@f.FacilityId" asp-route-week="@week(g.WeekStart)" asp-route-date="@week(d)" asp-route-time="@Ui.Time(t)">@text</a>
+                            }
+                            else
+                            {
+                                var cls = c.State switch
+                                {
+                                    SlotState.Training => "s-training", SlotState.Closed => "s-closed", SlotState.Past => "s-past",
+                                    _ => "s-available"
+                                };
+                                var title = c.State == SlotState.Training ? $"{c.Label} training" : c.State == SlotState.Past ? "Past" : "Free";
+                                <div class="slot @cls" style="cursor:default" title="@title"></div>
+                            }
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3">
+        <div class="card-x card-pad">
+            <h2 class="section-title mb-3">Slot details</h2>
+            @if (Model.SelDate == null)
+            {
+                <p class="text-muted-2 small-2 mb-0">Click a dark (reserved) slot on the calendar to see who booked it.</p>
+            }
+            else
+            {
+                <div class="rounded-3 p-3 mb-3" style="background:var(--bg)">
+                    <div class="meta fw-bold mb-1" style="color:var(--text)"><i class="bi bi-geo-alt"></i>@f.FacilityName</div>
+                    <div class="meta mb-1"><i class="bi bi-calendar3"></i>@Ui.LongDate(Model.SelDate.Value)</div>
+                    <div class="meta"><i class="bi bi-clock"></i>@Ui.Time(Model.SelTime!.Value) – @Ui.Time(Model.SelTime.Value.AddMinutes(f.SlotMinutes))</div>
+                    @if (f.IsShared)
+                    {
+                        <div class="meta mt-1"><i class="bi bi-people"></i>@Model.Selected.Count/@f.Capacity booked</div>
+                    }
+                </div>
+                @if (Model.Selected.Count == 0) { <p class="small-2 text-muted-2 mb-0">No bookings in this slot.</p> }
+                @foreach (var b in Model.Selected)
+                {
+                    var st = b.Reservation.ReservationStatus;
+                    var (tagCls, tagText) = st switch
+                    {
+                        ReservationStatus.NoShow => ("tag-red", "Not attended"),
+                        ReservationStatus.Attended => ("tag-green", "Attended"),
+                        _ => ("tag-blue", "Confirmed")
+                    };
+                    <div class="py-2" style="border-top:1px solid var(--line, #E6E9EE)">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div class="min-w-0">
+                                <div class="fw-bold small">@b.UserName</div>
+                                <div class="small-2 text-muted-2 text-truncate">@b.Email</div>
+                            </div>
+                            <span class="tag @tagCls">@tagText</span>
+                        </div>
+                        @if (b.ActivityTitle != null)
+                        {
+                            <div class="small-2 mt-1"><i class="bi bi-lightning-charge"></i> <b>@b.ActivityTitle</b> · @(b.Participants ?? 0)/@b.ActivityCapacity participants</div>
+                        }
+                        else
+                        {
+                            <div class="small-2 text-muted-2 mt-1">Individual booking</div>
+                        }
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</div>

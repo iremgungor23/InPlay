@@ -1,0 +1,176 @@
+@model FacilitiesPage
+@inject UserService Users
+@{
+    ViewData["Title"] = "Facilities";
+    ViewData["FacTab"] = "book";
+    ViewData["FacCount"] = Model.MyUpcomingCount;
+    var g = Model.Grid;
+    var f = g.Facility;
+    var today = DateOnly.FromDateTime(DateTime.Today);
+    string week(DateOnly d) => d.ToString("yyyy-MM-dd");
+    string SportKeyOf(SportsFacility x) => Ui.SportKey(x.SportTypeId == null ? "Other" : Users.GetSportType(x.SportTypeId.Value)?.SportName ?? "Other");
+    var sel = Model.Selected;
+    bool selectable(SlotCell c) => c.State == SlotState.Available || c.State == SlotState.AlmostFull;
+}
+@* 08 · Facilities & Reservation  /  08d · Fitness Center (shared capacity)  /  08e · confirmed toast *@
+<partial name="_FacilitiesHeader" />
+
+<div class="row g-4">
+    <div class="col-xl-3 col-lg-4">
+        <div class="card-x card-pad">
+            <div class="nav-section px-1" style="color:var(--muted)">Campus facilities</div>
+            @foreach (var x in Model.Facilities)
+            {
+                <a class="fac-item @(x.FacilityId == f.FacilityId ? "active" : "")" asp-action="Index" asp-route-facilityId="@x.FacilityId" asp-route-week="@week(g.WeekStart)">
+                    <span class="fac-icon sp-@SportKeyOf(x)"><i class="bi @(x.IsShared ? "bi-people" : "bi-geo-alt")"></i></span>
+                    <div class="flex-grow-1 min-w-0">
+                        <div class="fw-bold small">@x.FacilityName</div>
+                        <div class="small-2 text-muted-2">@(x.AvailabilityStatus == FacilityStatus.Maintenance ? "Under maintenance" : x.Description)</div>
+                    </div>
+                    <i class="bi bi-chevron-right small"></i>
+                </a>
+            }
+        </div>
+    </div>
+
+    <div class="col-xl-6 col-lg-8">
+        <div class="card-x card-pad">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                <div>
+                    <h2 class="section-title">@f.FacilityName</h2>
+                    <div class="small-2 text-muted-2">Open @f.OpenDaysLabel, @Ui.Time(f.OpenTime) – @Ui.Time(f.CloseTime) · @($"{f.SlotMinutes} min slots" + (f.IsShared ? $" · up to {f.Capacity} people per slot" : ""))</div>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <a class="icon-btn" style="width:34px;height:34px" asp-action="Index" asp-route-facilityId="@f.FacilityId" asp-route-week="@week(g.WeekStart.AddDays(-7))" aria-label="Previous week"><i class="bi bi-chevron-left"></i></a>
+                    <b class="small text-nowrap">@g.WeekStart.ToString("d MMM", Ui.En) – @g.WeekStart.AddDays(6).ToString("d MMM yyyy", Ui.En)</b>
+                    <a class="icon-btn" style="width:34px;height:34px" asp-action="Index" asp-route-facilityId="@f.FacilityId" asp-route-week="@week(g.WeekStart.AddDays(7))" aria-label="Next week"><i class="bi bi-chevron-right"></i></a>
+                </div>
+            </div>
+            <div class="legend mb-3">
+                @if (f.IsShared)
+                {
+                    <span><i style="background:#7FD8A0"></i>Available</span>
+                    <span><i style="background:#F8C77E"></i>Almost full</span>
+                    <span><i style="background:#F2A7A9"></i>Full</span>
+                }
+                else
+                {
+                    <span><i style="background:#7FD8A0"></i>Available</span>
+                    <span><i style="background:#CDD3DB"></i>Booked</span>
+                }
+                <span><i style="background:#8DB0F7"></i>Club training</span>
+                <span><i style="background:var(--navy)"></i>Yours</span>
+                @if (f.OpenDays != SportsFacility.AllDays)
+                {
+                    <span><i class="s-closed" style="background:repeating-linear-gradient(45deg,#EEF1F4,#EEF1F4 3px,#D5DCE3 3px,#D5DCE3 6px)"></i>Closed</span>
+                }
+            </div>
+            @if (f.AvailabilityStatus == FacilityStatus.Maintenance)
+            {
+                <div class="alert-x warn mb-3"><i class="bi bi-tools"></i>This facility is under maintenance and can't be booked right now.</div>
+            }
+            <div class="table-wrap">
+                <div class="slots" style="min-width:420px">
+                    <div></div>
+                    @foreach (var d in g.Days)
+                    {
+                        <div class="hd @(d == today ? "today" : "")">@d.ToString("ddd d", Ui.En)</div>
+                    }
+                    @foreach (var t in g.Times)
+                    {
+                        <div class="tm">@Ui.Time(t)</div>
+                        foreach (var d in g.Days)
+                        {
+                            var c = g.Cells[(d, t)];
+                            var cls = c.State switch
+                            {
+                                SlotState.Available => "s-available", SlotState.AlmostFull => "s-almost", SlotState.Full => "s-full",
+                                SlotState.Booked => "s-booked", SlotState.Training => "s-training", SlotState.Yours => "s-yours",
+                                SlotState.Closed => "s-closed", _ => "s-past"
+                            };
+                            var isSel = sel != null && sel.Date == d && sel.Start == t;
+                            var text = c.State == SlotState.Yours ? "✓" + (c.Left != null ? $" {c.Left} left" : "")
+                                     : c.Left != null && c.State != SlotState.Past ? (c.Left <= 0 ? "Full" : $"{c.Left} left") : "";
+                            var title = c.State == SlotState.Training ? $"{c.Label} training" : c.State.ToString();
+                            if (selectable(c) && !f.IsShared)
+                            {
+                                @* exclusive facility → go straight to Create Activity; the slot is reserved when the activity is published *@
+                                <a class="slot @cls" title="Create an activity at @Ui.Time(t)" asp-controller="Activities" asp-action="Create" asp-route-facilityId="@f.FacilityId" asp-route-date="@week(d)" asp-route-time="@Ui.Time(t)">@text</a>
+                            }
+                            else if (selectable(c))
+                            {
+                                <a class="slot @cls @(isSel ? "selected" : "")" title="@Ui.Time(t)–@Ui.Time(c.End)" asp-action="Index" asp-route-facilityId="@f.FacilityId" asp-route-week="@week(g.WeekStart)" asp-route-date="@week(d)" asp-route-time="@Ui.Time(t)">@text</a>
+                            }
+                            else
+                            {
+                                <div class="slot @cls" title="@title">@text</div>
+                            }
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3">
+        @if (!f.IsShared)
+        {
+            <div class="card-x card-pad mb-3">
+                <h2 class="section-title mb-2">Book with an activity</h2>
+                <p class="small-2 text-muted-2">Pick a green slot to create an activity there. When you publish it, @f.FacilityName is reserved for that time automatically.</p>
+                <div class="alert-x err" style="font-size:12.5px"><i class="bi bi-exclamation-triangle"></i><div><b>No-show policy</b><br />If you don't show up for your reservation, you won't be able to create or join activities for 2 weeks. Cancel the activity in advance if your plans change.</div></div>
+            </div>
+        }
+        else
+        {
+        <div class="card-x card-pad mb-3">
+            <h2 class="section-title mb-3">Your reservation</h2>
+            @if (sel == null)
+            {
+                <p class="text-muted-2 small-2">Select a green slot on the calendar to book it.</p>
+            }
+            else
+            {
+                <div class="rounded-3 p-3 mb-3" style="background:var(--bg)">
+                    <div class="meta fw-bold mb-1" style="color:var(--text)"><i class="bi bi-geo-alt"></i>@f.FacilityName</div>
+                    <div class="meta mb-1"><i class="bi bi-calendar3"></i>@Ui.LongDate(sel.Date)</div>
+                    <div class="meta"><i class="bi bi-clock"></i>@Ui.Time(sel.Start) – @Ui.Time(sel.End)</div>
+                    @if (f.IsShared && Model.SelectedBookedCount != null)
+                    {
+                        <div class="meta mt-1"><i class="bi bi-people"></i>@Model.SelectedBookedCount/@f.Capacity booked · @(f.Capacity - Model.SelectedBookedCount) spots left</div>
+                    }
+                </div>
+            }
+            <div class="alert-x err mb-3" style="font-size:12.5px"><i class="bi bi-exclamation-triangle"></i><div><b>No-show policy</b><br />If you don't show up for your reservation, you won't be able to create or join activities for 2 weeks. Please cancel in advance if your plans change.</div></div>
+            <form method="post" asp-action="Reserve">
+                <input type="hidden" name="facilityId" value="@f.FacilityId" />
+                <input type="hidden" name="date" value="@(sel == null ? "" : week(sel.Date))" />
+                <input type="hidden" name="start" value="@(sel == null ? "" : Ui.Time(sel.Start))" />
+                <button class="btn-x btn-lime btn-block" disabled="@(sel == null)">Confirm reservation</button>
+            </form>
+            <p class="small-2 text-muted-2 mt-3 mb-0">Up to @f.Capacity people can book the same slot. You can hold one booking per slot.</p>
+        </div>
+        }
+        <div class="card-x card-pad">
+            <h2 class="section-title mb-2">Upcoming bookings</h2>
+            @if (Model.Upcoming.Count == 0) { <p class="small-2 text-muted-2 mb-0">No upcoming bookings.</p> }
+            @foreach (var (r, name) in Model.Upcoming)
+            {
+                <div class="d-flex justify-content-between align-items-center py-2">
+                    <div><div class="fw-bold small">@name</div><div class="small-2 text-muted-2">@r.ReservationDate.ToString("ddd d MMM", Ui.En) · @Ui.Time(r.StartTime)</div></div>
+                    @if (r.ActivityId != null)
+                    {
+                        <a class="tag tag-lime" asp-controller="MyActivities" asp-action="Index" asp-route-tab="organizing" asp-route-activityId="@r.ActivityId">Activity</a>
+                    }
+                    else
+                    {
+                        <form method="post" asp-action="Cancel" asp-route-id="@r.ReservationId">
+                            <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+                            <button class="btn-x btn-sm-x btn-danger-soft" data-confirm="Cancel this reservation?" data-confirm-text="@name · @r.ReservationDate.ToString("ddd d MMM", Ui.En) · @Ui.Time(r.StartTime)" data-confirm-btn="Cancel reservation">Cancel</button>
+                        </form>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>

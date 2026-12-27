@@ -1,0 +1,43 @@
+@model LoginVm
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Log in";
+    var err = !string.IsNullOrEmpty(Model.Error);
+}
+@* 01 · Login  /  01b · Login – Error *@
+<h2>Welcome back</h2>
+<div class="sub">Log in with your Işık University account.</div>
+
+@if (err)
+{
+    <div class="auth-err"><i class="bi bi-exclamation-circle"></i>@Model.Error</div>
+    @if (Model.ShowResendVerification)
+    {
+        <div class="mb-3"><a class="a-link-purple fw-bold" asp-action="VerifyEmailSent" asp-route-email="@Model.Email">Enter your verification code</a></div>
+    }
+}
+
+<form method="post" asp-action="Login">
+    <input type="hidden" asp-for="ReturnUrl" />
+    <div class="a-field">
+        <label class="lbl" for="Email">University email</label>
+        <div class="a-input @(err ? "err" : "")">
+            <i class="bi bi-envelope"></i>
+            <input asp-for="Email" type="text" autocomplete="username" required
+                   value="@(Model.Email.EndsWith("@isik.edu.tr") ? Model.Email.Replace("@isik.edu.tr", "") : Model.Email)" />
+            <span class="suffix">@@isik.edu.tr</span>
+        </div>
+    </div>
+    <div class="a-field">
+        <label class="lbl" for="Password">Password <a class="a-link" asp-action="ForgotPassword">Forgot password?</a></label>
+        <div class="a-input @(err ? "err" : "")">
+            <i class="bi bi-lock"></i>
+            <input asp-for="Password" type="password" autocomplete="current-password" required />
+            <button type="button" class="pw-toggle" data-toggle-password aria-label="Show password"><i class="bi bi-eye"></i></button>
+        </div>
+    </div>
+    <button class="btn-auth" type="submit">Log in <i class="bi bi-arrow-right"></i></button>
+</form>
+<div class="auth-divider"></div>
+<div class="auth-foot">New to InPlay? <a class="a-link-purple" asp-action="Register">Create an account</a></div>
+<div class="auth-foot mt-2 small-2"><a class="text-muted-2" asp-action="Privacy">Privacy Notice</a></div>
