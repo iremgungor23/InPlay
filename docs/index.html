@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InPlay: find your team, book your court</title>
+<meta name="description" content="InPlay is a web app that helps Işık University students find games and book campus courts.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23C8F55A'/%3E%3Cpath d='M18.5 4 9 18h6l-2 10 10-15h-6.2z' fill='%230B1F33'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:"DM Sans";src:url(img/dmsans.woff2) format("woff2");font-weight:100 1000;font-display:swap}
+:root{--navy:#0B1F33;--lime:#C8F55A;--soft:#C9D4DF;--paper:#F3F5F7}
+*{box-sizing:border-box;margin:0}
+body{font:400 1.125rem/1.6 "DM Sans",system-ui,sans-serif;color:var(--navy);background:var(--navy);-webkit-text-size-adjust:100%}
+img{display:block;max-width:100%;height:auto}
+.w{width:min(1080px,100% - 40px);margin-inline:auto}
+h1,h2,h3{line-height:1.1;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:clamp(1.9rem,5vw,2.75rem);font-weight:800}
+h3{font-size:1.6rem;font-weight:800}
+p{text-wrap:pretty}
+.top{color:#fff;padding:32px 0 56px}
+.brand{display:flex;align-items:center;gap:14px;font-size:2.4rem;font-weight:700;letter-spacing:-.04em;line-height:1}
+.brand svg{width:52px;height:52px}
+h1{color:var(--lime);font-size:clamp(2.6rem,10vw,5.25rem);font-weight:800;margin:44px 0 20px}
+h1 span{display:block}
+.lead{max-width:34em;color:#fff;font-size:1.25rem}
+.court{background:var(--lime);position:relative;padding:72px 0}
+.court::before{content:"";position:absolute;inset:14px;border:4px solid #fff;pointer-events:none}
+.court .w{position:relative}
+.play{display:grid;gap:56px}
+.phone{width:min(300px,80%);margin-inline:auto;border:11px solid var(--navy);border-radius:44px;overflow:hidden;background:var(--navy)}
+.phone img{border-radius:32px}
+.moves{display:grid;gap:36px;padding-inline:12px}
+.moves p{margin-top:8px;max-width:30em}
+.light{background:var(--paper);padding:72px 0}
+.shot{display:grid;gap:28px;align-items:center}
+.shot+.shot{margin-top:72px}
+.shot p{margin-top:14px;max-width:32em}
+.shot img{border-radius:14px;border:1px solid #DDE3EA;background:#fff}
+.end{color:#fff;padding:72px 0 56px}
+.end h2{color:var(--lime)}
+.end p{margin-top:16px;max-width:36em}
+.btn{display:inline-block;margin-top:28px;padding:14px 24px;border-radius:12px;background:var(--lime);color:var(--navy);font-weight:700;text-decoration:none}
+.btn:hover{background:#fff}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.who{margin-top:56px;padding-top:28px;border-top:1px solid #2B4560;color:var(--soft)}
+.who strong{color:#fff}
+@media(min-width:800px){
+.top{padding:44px 0 76px}
+.court{padding:96px 0}
+.court::before{inset:24px}
+.play{grid-template-columns:1fr 300px 1fr;align-items:center;gap:44px}
+.phone{width:300px;order:0}
+.moves{gap:120px;padding:0}
+.light{padding:112px 0}
+.shot{grid-template-columns:5fr 6fr;gap:64px}
+.shot.flip>div{order:2}
+.shot.flip{grid-template-columns:6fr 5fr}
+.shot+.shot{margin-top:112px}
+}
+@media(max-width:799px){.phone{order:-1}}
+.demo{margin-top:40px}
+.demo h2{font-size:1.6rem;color:#fff;margin-bottom:16px}
+.demo video{display:block;width:min(340px,100%);aspect-ratio:9/16;border-radius:28px;border:2px solid #2B4560;background:var(--navy)}
+@media(min-width:800px){.hero{display:grid;grid-template-columns:1fr 340px;gap:64px;align-items:center}.demo{margin-top:0}}
+</style>
+</head>
+<body>
+<header class="top"><div class="w">
+<div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#C8F55A"/><path d="M18.5 4 9 18h6l-2 10 10-15h-6.2z" fill="#0B1F33"/></svg>InPlay</div>
+<div class="hero"><div>
+<h1><span>Find your team.</span><span>Book your court.</span></h1>
+<p class="lead">InPlay is a web app for Işık University students. It brings games and campus courts together, so you can stop asking in chat groups and start playing.</p>
+</div>
+<div class="demo"><h2>Watch the demo</h2>
+<video controls muted playsinline preload="metadata" poster="img/demo_poster.jpg" src="demo.mp4" aria-label="35-second demo of InPlay on a phone: finding a game, asking to join, booking a court and the leaderboard"></video></div>
+</div>
+</div></header>
+<main>
+<section class="court" aria-label="What you can do"><div class="w play">
+<div class="moves">
+<div><h3>Find a game</h3><p>Search by sport, level, date and place, or start your own.</p></div>
+<div><h3>Book a court</h3><p>Pick a free slot in the weekly calendar. Team training hours are shown too.</p></div>
+</div>
+<div class="phone"><img src="img/home.jpg" width="780" height="1688" alt="InPlay home page on a phone, with recommended basketball games"></div>
+<div class="moves">
+<div><h3>Get a spot</h3><p>Game full? Join the waiting list and take the next free place.</p></div>
+<div><h3>Climb the ranks</h3><p>Play, organize and rate your teammates to earn points and rise on the leaderboard.</p></div>
+</div>
+</div></section>
+<section class="light"><div class="w">
+<div class="shot"><div><h2>Every open game in one place</h2><p>See the sport, the level, the time and how many places are left. Send a request, and the organizer lets you in.</p></div><img src="img/explore.jpg" width="1800" height="1125" loading="lazy" alt="Explore page with activity cards for basketball, running, tennis and more"></div>
+<div class="shot flip"><div><h2>Know the court is yours</h2><p>Green slots are free. Choose one, create your activity, and the court is reserved for that time.</p></div><img src="img/calendar.jpg" width="1000" height="1115" loading="lazy" alt="Weekly calendar of Tennis Court 1 with free, booked and club training slots"></div>
+<div class="shot"><div><h2>A reason to come back</h2><p>Joining, organizing and rating all earn points. The leaderboard shows who is most active this week, this month or this semester.</p></div><img src="img/leaderboard.jpg" width="960" height="967" loading="lazy" alt="Leaderboard with the top three students on a podium"></div>
+</div></section>
+</main>
+<footer class="end"><div class="w">
+<h2>Built, tested, ready to grow</h2>
+<p>InPlay is built and working, and all our tests passed. Next, we plan a mobile app and opening InPlay to all students.</p>
+<a class="btn" href="https://github.com/iremgungor23/InPlay">See the code on GitHub</a>
+<p class="who"><strong>İrem Güngör</strong> and <strong>Selin İpek Koca</strong><br>Supervisor: Dr. Berke Özenç<br>Işık University, Computer Science and Engineering<br>Graduation project, 2026-2027. Names and games in the screenshots are sample data.</p>
+</div></footer>
+</body>
+</html>
